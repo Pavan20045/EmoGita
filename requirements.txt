@@ -1,0 +1,2 @@
+pip install flask flask-cors torch torchvision torchaudio transformers \
+sentence-transformers qdrant-client==1.7.3 openai-whisper pydub librosa nltk
