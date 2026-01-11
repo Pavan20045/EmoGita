@@ -1,0 +1,395 @@
+import os
+import uuid
+import warnings
+import torch
+import torch.nn as nn
+import whisper
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+from pydub import AudioSegment
+from pydub.utils import which
+import librosa
+from sentence_transformers import SentenceTransformer
+from qdrant_client import QdrantClient
+from qdrant_client.models import Filter, FieldCondition, MatchValue  # noqa: F401
+from transformers import Wav2Vec2Processor, Wav2Vec2ForSequenceClassification
+from transformers.utils import logging as hf_logging
+from nltk.tokenize import word_tokenize
+import google.generativeai as genai
+genai.configure(
+    api_key=os.environ.get("GEMINI_API_KEY")
+)
+
+gemini_model = genai.GenerativeModel("gemini-2.5-flash")
+
+# --------------------------------------------------
+# ENV SETUP
+# --------------------------------------------------
+
+warnings.filterwarnings("ignore")
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
+hf_logging.set_verbosity_error()
+
+torch.manual_seed(42)
+if torch.cuda.is_available():
+    torch.cuda.manual_seed_all(42)
+
+AudioSegment.converter = which("ffmpeg")
+
+# --------------------------------------------------
+# PATHS
+# --------------------------------------------------
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
+VOICE_MODEL_PATH = os.path.join(BASE_DIR, "emotion_model.pth")
+TEXT_MODEL_PATH = os.path.join(BASE_DIR, "lstm_text_emotion.pth")
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# --------------------------------------------------
+# DEVICE
+# --------------------------------------------------
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# --------------------------------------------------
+# TEXT MODEL DEFINITION
+# --------------------------------------------------
+
+
+class BiLSTMEmotion(nn.Module):
+    def __init__(self, vocab_size, embed_dim, hidden_dim, output_dim):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=0)
+        self.lstm = nn.LSTM(embed_dim, hidden_dim, batch_first=True, bidirectional=True)
+        self.fc = nn.Linear(hidden_dim * 2, output_dim)
+
+    def forward(self, x):
+        embedded = self.embedding(x)
+        _, (hidden, _) = self.lstm(embedded)
+        hidden = torch.cat((hidden[-2], hidden[-1]), dim=1)
+        return self.fc(hidden)
+
+
+# --------------------------------------------------
+# LOAD TEXT EMOTION MODEL
+# --------------------------------------------------
+
+text_checkpoint = torch.load(TEXT_MODEL_PATH, map_location=device)
+text_vocab = text_checkpoint["vocab"]
+
+text_model = BiLSTMEmotion(
+    vocab_size=len(text_vocab), embed_dim=128, hidden_dim=128, output_dim=7
+).to(device)
+
+text_model.load_state_dict(text_checkpoint["model_state_dict"])
+text_model.eval()
+
+MAX_LEN = 100
+
+
+def encode_text(text):
+    tokens = word_tokenize(text.lower())
+    encoded = [text_vocab.get(w, 1) for w in tokens]
+    encoded = encoded[:MAX_LEN] + [0] * max(0, MAX_LEN - len(encoded))
+    return torch.tensor(encoded).unsqueeze(0).to(device)
+
+
+LABEL_MAP = {
+    0: "Angry",
+    1: "Disgust",
+    2: "Fear",
+    3: "Happiness",
+    4: "Neutral",
+    5: "Confidence",
+    6: "Sadness",
+}
+
+# --------------------------------------------------
+# LOAD VOICE EMOTION MODEL
+# --------------------------------------------------
+
+processor = Wav2Vec2Processor.from_pretrained("facebook/wav2vec2-base")
+
+voice_model = Wav2Vec2ForSequenceClassification.from_pretrained(
+    "facebook/wav2vec2-base", num_labels=7
+)
+voice_model.load_state_dict(torch.load(VOICE_MODEL_PATH, map_location=device))
+voice_model.to(device)
+voice_model.eval()
+
+# --------------------------------------------------
+# LOAD WHISPER
+# --------------------------------------------------
+
+whisper_model = whisper.load_model(
+    "base", device="cuda" if torch.cuda.is_available() else "cpu"
+)
+
+# --------------------------------------------------
+# FLASK APP
+# --------------------------------------------------
+
+app = Flask(__name__)
+CORS(app)
+# ---------------- RAG SETUP ----------------
+
+QDRANT_URL = os.getenv("Cluster_End_point")
+QDRANT_API_KEY = os.getenv("Api_Key")
+
+qdrant_client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY)
+rag_collection = "emogita_gita"
+# Initialize Embedder (This downloads the model if you don't have it)
+print("Loading embedding model...")
+RAG_COLLECTION = "emogita_gita"
+rag_embedder = SentenceTransformer("all-MiniLM-L6-v2")
+print("Model loaded.")
+
+# --------------------------------------------------
+# ROUTES
+# --------------------------------------------------
+
+
+@app.route("/predict", methods=["POST"])
+def predict_voice_emotion():
+    if "audio_data" not in request.files:
+        return jsonify({"error": "No audio file provided"}), 400
+
+    uid = str(uuid.uuid4())
+    webm = os.path.join(UPLOAD_FOLDER, f"{uid}.webm")
+    wav = os.path.join(UPLOAD_FOLDER, f"{uid}.wav")
+
+    request.files["audio_data"].save(webm)
+
+    audio = AudioSegment.from_file(webm)
+    audio = audio.set_frame_rate(16000).set_channels(1).set_sample_width(2)
+    audio.export(wav, format="wav")
+
+    waveform, _ = librosa.load(wav, sr=16000)
+    inputs = processor(waveform, sampling_rate=16000, return_tensors="pt", padding=True)
+
+    with torch.no_grad():
+        logits = voice_model(inputs["input_values"].to(device)).logits
+        probs = torch.softmax(logits, dim=1).cpu().numpy()[0]
+
+    pred = int(probs.argmax())
+
+    return jsonify({"emotion": LABEL_MAP[pred], "probabilities": probs.tolist()})
+
+
+@app.route("/speech-to-text", methods=["POST"])
+def speech_to_text():
+    if "audio_data" not in request.files:
+        return jsonify({"error": "No audio file provided"}), 400
+
+    uid = str(uuid.uuid4())
+    webm = os.path.join(UPLOAD_FOLDER, f"{uid}_stt.webm")
+    wav = os.path.join(UPLOAD_FOLDER, f"{uid}_stt.wav")
+
+    request.files["audio_data"].save(webm)
+
+    audio = AudioSegment.from_file(webm)
+    audio = audio.set_frame_rate(16000).set_channels(1)
+    audio.export(wav, format="wav")
+
+    result = whisper_model.transcribe(wav)
+
+    return jsonify({"text": result["text"].strip()})
+
+
+@app.route("/text-emotion", methods=["POST"])
+def text_emotion():
+    data = request.get_json()
+    if not data or "text" not in data:
+        return jsonify({"error": "Text not provided"}), 400
+
+    with torch.no_grad():
+        input_tensor = encode_text(data["text"])
+        logits = text_model(input_tensor)
+        probs = torch.softmax(logits, dim=1).cpu().numpy()[0]
+
+    pred = int(probs.argmax())
+
+    return jsonify({"emotion": LABEL_MAP[pred], "probabilities": probs.tolist()})
+
+
+# --------------------------------------------------
+# FUSION
+# --------------------------------------------------
+
+VOICE_WEIGHT = 0.8
+TEXT_WEIGHT = 0.2
+
+
+def fuse_emotions(voice_probs, text_probs):
+    fused = [
+        VOICE_WEIGHT * v + TEXT_WEIGHT * t for v, t in zip(voice_probs, text_probs)
+    ]
+    idx = int(torch.tensor(fused).argmax().item())
+    return LABEL_MAP[idx], fused
+
+
+@app.route("/fuse-emotion", methods=["POST"])
+def fuse_emotion():
+    data = request.get_json()
+
+    if not data or "voice" not in data or "text" not in data:
+        return jsonify({"error": "Voice and text emotion data required"}), 400
+
+    voice_probs = data["voice"]["probabilities"]
+    text_probs = data["text"]["probabilities"]
+
+    if len(voice_probs) != 7 or len(text_probs) != 7:
+        return jsonify({"error": "Invalid probability vector"}), 400
+
+    final_emotion, fused_probs = fuse_emotions(voice_probs, text_probs)
+
+    return jsonify({"final_emotion": final_emotion, "fused_probabilities": fused_probs})
+
+
+@app.route("/rag-gita", methods=["POST"])
+def search_gita():
+    try:
+        data = request.get_json()
+
+        if not data or "text" not in data:
+            return jsonify({"error": "text is required"}), 400
+
+        query_text = data["text"].strip()
+        emotion = data.get("emotion", "Neutral")
+
+        # 🔹 Emotion-augmented query
+        augmented_query = (
+            f"The user is experiencing {emotion}. "
+            f"Their situation is: {query_text}"
+        )
+
+        query_vector = rag_embedder.encode(augmented_query).tolist()
+
+        results = qdrant_client.search(
+            collection_name=RAG_COLLECTION,
+            query_vector=query_vector,
+            limit=5,
+            with_payload=True
+        )
+
+        verses = []
+        for hit in results:
+            verses.append({
+                "chapter": hit.payload.get("chapter"),
+                "verse": hit.payload.get("verse"),
+                "text": hit.payload.get("text"),
+                "emotion": hit.payload.get("emotion"),
+                "score": hit.score
+            })
+
+        return jsonify({
+            "status": "success",
+            "results": verses
+        })
+
+    except Exception as e:
+        print("RAG Error:", e)
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/rag-gita-explain", methods=["POST"])
+def rag_gita_explain():
+    try:
+        data = request.get_json()
+
+        user_text = data.get("text")
+        emotion = data.get("emotion")
+        verses = data.get("verses")
+
+        if not user_text or not emotion or not verses:
+            return jsonify({"error": "Missing required fields"}), 400
+
+        verses_text = "\n".join([
+            f"Chapter {v['chapter']}, Verse {v['verse']}: {v['text']}"
+            for v in verses
+        ])
+
+        prompt = f"""
+You are an empathetic spiritual guide inspired by the Bhagavad Gita.
+
+User situation:
+"{user_text}"
+
+Detected emotional state:
+"{emotion}"
+
+Relevant Bhagavad Gita verses:
+{verses_text}
+
+Instructions:
+1. Reflect the user's situation in simple words.
+2. Explain how the Bhagavad Gita verses relate to this situation.
+3. Provide calm, practical guidance inspired by Krishna.
+4. Keep the tone compassionate and non-preachy.
+5. Do not quote verses excessively; explain their meaning.
+
+Structure the response as:
+- Understanding the situation
+- Gita-based guidance
+- Practical takeaway
+"""
+
+        response = gemini_model.generate_content(prompt)
+
+        return jsonify({
+            "status": "success",
+            "explanation": response.text
+        })
+
+    except Exception as e:
+        print("Gemini RAG Explain Error:", e)
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/rag-gita-verse-explain", methods=["POST"])
+def rag_gita_verse_explain():
+    try:
+        data = request.get_json()
+
+        user_text = data.get("text")
+        emotion = data.get("emotion")
+        verse = data.get("verse")
+
+        if not user_text or not emotion or not verse:
+            return jsonify({"error": "Missing required fields"}), 400
+
+        prompt = f"""
+You are a compassionate spiritual guide inspired by the Bhagavad Gita.
+
+User situation:
+"{user_text}"
+
+User emotional state:
+"{emotion}"
+
+Bhagavad Gita verse:
+Chapter {verse['chapter']}, Verse {verse['verse']}:
+"{verse['text']}"
+
+Task:
+Explain in 1–2 sentences why this verse is relevant to the user's situation
+and emotional state. Be clear, supportive, and practical.
+"""
+
+        response = gemini_model.generate_content(prompt)
+
+        return jsonify({
+            "reason": response.text.strip()
+        })
+
+    except Exception as e:
+        print("Verse Explain Error:", e)
+        return jsonify({"error": str(e)}), 500
+
+# --------------------------------------------------
+# RUN
+# --------------------------------------------------
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
