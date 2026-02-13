@@ -16,6 +16,13 @@ from transformers import Wav2Vec2Processor, Wav2Vec2ForSequenceClassification
 from transformers.utils import logging as hf_logging
 from nltk.tokenize import word_tokenize
 import google.generativeai as genai
+from supabase import create_client, Client
+from functools import wraps
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
 genai.configure(
     api_key=os.environ.get("GEMINI_API_KEY")
 )
@@ -127,13 +134,42 @@ voice_model.eval()
 whisper_model = whisper.load_model(
     "base", device="cuda" if torch.cuda.is_available() else "cpu"
 )
+# --------------------------------------------------
+# SUPABASE SETUP
+# --------------------------------------------------
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 # --------------------------------------------------
 # FLASK APP
 # --------------------------------------------------
 
 app = Flask(__name__)
 CORS(app)
+# --------------------------------------------------
+# AUTH DECORATOR
+# --------------------------------------------------
+
+def require_auth(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        auth_header = request.headers.get("Authorization")
+
+        if not auth_header:
+            return jsonify({"error": "Authorization header missing"}), 401
+
+        token = auth_header.replace("Bearer ", "")
+
+        try:
+            user = supabase.auth.get_user(token).user
+            request.user = user
+        except Exception:
+            return jsonify({"error": "Invalid or expired token"}), 401
+
+        return f(*args, **kwargs)
+    return wrapper
+
 # ---------------- RAG SETUP ----------------
 
 QDRANT_URL = os.getenv("Cluster_End_point")
@@ -178,7 +214,9 @@ def predict_voice_emotion():
 
     return jsonify({"emotion": LABEL_MAP[pred], "probabilities": probs.tolist()})
 
-
+# --------------------------------------------------
+# SPEECH TO TEXT ROUTE
+# --------------------------------------------------
 @app.route("/speech-to-text", methods=["POST"])
 def speech_to_text():
     if "audio_data" not in request.files:
@@ -198,7 +236,9 @@ def speech_to_text():
 
     return jsonify({"text": result["text"].strip()})
 
-
+# --------------------------------------------------
+# TEXT EMOTION ROUTE
+# --------------------------------------------------
 @app.route("/text-emotion", methods=["POST"])
 def text_emotion():
     data = request.get_json()
@@ -230,7 +270,9 @@ def fuse_emotions(voice_probs, text_probs):
     idx = int(torch.tensor(fused).argmax().item())
     return LABEL_MAP[idx], fused
 
-
+# --------------------------------------------------
+# FUSE EMOTION ROUTE
+# --------------------------------------------------
 @app.route("/fuse-emotion", methods=["POST"])
 def fuse_emotion():
     data = request.get_json()
@@ -248,8 +290,49 @@ def fuse_emotion():
 
     return jsonify({"final_emotion": final_emotion, "fused_probabilities": fused_probs})
 
+# --------------------------------------------------
+# STORE EMOTION HISTORY
+# --------------------------------------------------
+@app.route("/store-emotion", methods=["POST"])
+@require_auth
+def store_emotion():
+    data = request.get_json()
 
+    if not data or "final_emotion" not in data or "emotion_probabilities" not in data:
+        return jsonify({"error": "Invalid payload"}), 400
+
+    supabase.table("emotion_history").insert({
+        "user_id": request.user.id,
+        "final_emotion": data["final_emotion"],
+        "emotion_probabilities": data["emotion_probabilities"]
+    }).execute()
+
+    return jsonify({"status": "stored"}), 201
+
+# --------------------------------------------------
+# GET EMOTION HISTORY
+# --------------------------------------------------
+@app.route("/emotion-history", methods=["GET"])
+@require_auth
+def get_emotion_history():
+    limit = int(request.args.get("limit", 30))
+
+    response = (
+        supabase.table("emotion_history")
+        .select("final_emotion, emotion_probabilities, created_at")
+        .eq("user_id", request.user.id)
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+
+    return jsonify(response.data), 200
+
+# --------------------------------------------------
+# RAG - BHAGAVAD GITA
+# --------------------------------------------------
 @app.route("/rag-gita", methods=["POST"])
+@require_auth
 def search_gita():
     try:
         data = request.get_json()
@@ -295,6 +378,7 @@ def search_gita():
         return jsonify({"error": str(e)}), 500
 
 @app.route("/rag-gita-explain", methods=["POST"])
+@require_auth
 def rag_gita_explain():
     try:
         data = request.get_json()
@@ -348,6 +432,7 @@ Structure the response as:
         return jsonify({"error": str(e)}), 500
 
 @app.route("/rag-gita-verse-explain", methods=["POST"])
+@require_auth
 def rag_gita_verse_explain():
     try:
         data = request.get_json()

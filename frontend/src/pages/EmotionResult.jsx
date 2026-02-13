@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom";
-import { fetchGitaVerses } from "../api/ragApi";
+import { useState } from "react";
 
-function EmotionResult() {
+function EmotionResult({ session }) {
   const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(false);
 
   const voice = JSON.parse(localStorage.getItem("voiceEmotion"));
   const text = JSON.parse(localStorage.getItem("textEmotion"));
@@ -28,32 +29,70 @@ function EmotionResult() {
     "Sadness"
   ];
 
-  // ---------------- RAG HANDLER (NEW) ----------------
+  async function storeEmotion() {
+    try {
+      await fetch("http://127.0.0.1:5000/store-emotion", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${session.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          final_emotion: finalResult.final_emotion,
+          emotion_probabilities: finalResult.fused_probabilities
+        })
+      });
+    } catch (err) {
+      console.error("Emotion store error:", err);
+    }
+  }
+
   async function handleRag() {
     const transcribedText = localStorage.getItem("transcribedText");
     const finalemotion = finalResult.final_emotion;
+
     if (!transcribedText || !finalemotion) return;
 
     try {
-      const ragResponse = await fetchGitaVerses(transcribedText, finalemotion);
+      setIsLoading(true); // START LOADING
+
+      await storeEmotion();
+
+      const ragResponse = await fetch("http://127.0.0.1:5000/rag-gita", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${session.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          text: transcribedText,
+          emotion: finalemotion
+        })
+      });
+
+      const ragData = await ragResponse.json();
 
       localStorage.setItem(
         "gitaResults",
-        JSON.stringify(ragResponse.results)
+        JSON.stringify(ragData.results)
       );
 
       const explainResponse = await fetch(
         "http://127.0.0.1:5000/rag-gita-explain",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Authorization": `Bearer ${session.access_token}`,
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify({
             text: transcribedText,
             emotion: finalemotion,
-            verses: ragResponse.results
+            verses: ragData.results
           })
         }
       );
+
       const explainData = await explainResponse.json();
 
       localStorage.setItem(
@@ -64,6 +103,8 @@ function EmotionResult() {
       navigate("/guidance");
     } catch (err) {
       console.error("RAG error:", err);
+    } finally {
+      setIsLoading(false); // STOP LOADING
     }
   }
 
@@ -72,49 +113,16 @@ function EmotionResult() {
       <div className="card">
         <h2>Emotion Analysis Result</h2>
 
-        {/* ---------------- VOICE EMOTION ---------------- */}
         <div className="emotion-section">
           <h3>Voice-Based Emotion</h3>
           <p className="emotion-main">{voice.emotion}</p>
-
-          <div className="emotion-bars">
-            {voice.probabilities.map((p, i) => (
-              <div key={i} className="bar-row">
-                <span>{emotionLabels[i]}</span>
-                <div className="bar">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${(p * 100).toFixed(1)}%` }}
-                  />
-                </div>
-                <span>{(p * 100).toFixed(1)}%</span>
-              </div>
-            ))}
-          </div>
         </div>
 
-        {/* ---------------- TEXT EMOTION ---------------- */}
         <div className="emotion-section">
           <h3>Text-Based Emotion</h3>
           <p className="emotion-main">{text.emotion}</p>
-
-          <div className="emotion-bars">
-            {text.probabilities.map((p, i) => (
-              <div key={i} className="bar-row">
-                <span>{emotionLabels[i]}</span>
-                <div className="bar">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${(p * 100).toFixed(1)}%` }}
-                  />
-                </div>
-                <span>{(p * 100).toFixed(1)}%</span>
-              </div>
-            ))}
-          </div>
         </div>
 
-        {/* ---------------- FINAL EMOTION ---------------- */}
         <div className="emotion-section final">
           <h3>Final Fused Emotion</h3>
           <p className="emotion-main final-emotion">
@@ -122,10 +130,15 @@ function EmotionResult() {
           </p>
         </div>
 
-        {/* ---------------- RAG ACTION ---------------- */}
         <div style={{ marginTop: "30px", textAlign: "center" }}>
-          <button className="primary-btn" onClick={handleRag}>
-            Get Bhagavad Gita Guidance
+          <button
+            className="primary-btn"
+            onClick={handleRag}
+            disabled={isLoading}
+          >
+            {isLoading
+              ? "Generating Guidance..."
+              : "Get Bhagavad Gita Guidance"}
           </button>
         </div>
       </div>

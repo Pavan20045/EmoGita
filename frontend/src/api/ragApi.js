@@ -1,10 +1,27 @@
-import axios from "axios";
+import { supabase } from "../supabase";
 
-const BACKEND_URL = "http://127.0.0.1:5000";
+export async function fetchGitaVerses(text, emotion) {
+  const { data } = await supabase.auth.getSession();
 
-export async function fetchGitaVerses(text) {
-  const response = await axios.post(`${BACKEND_URL}/rag-gita`, {
-    text: text
+  if (!data.session) {
+    throw new Error("User not authenticated");
+  }
+
+  const response = await fetch("http://127.0.0.1:5000/rag-gita", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${data.session.access_token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      text,
+      emotion
+    })
   });
-  return response.data;
+
+  if (!response.ok) {
+    throw new Error("RAG request failed");
+  }
+
+  return response.json();
 }
