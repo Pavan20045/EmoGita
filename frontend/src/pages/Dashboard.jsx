@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+
 import {
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -11,14 +11,16 @@ import {
   AreaChart,
 } from "recharts";
 
-const API_BASE = "http://localhost:5000"; // adjust if needed
+const API_BASE = "http://localhost:5000";
 
 export default function Dashboard({ session }) {
   const [analytics, setAnalytics] = useState(null);
   const [trendData, setTrendData] = useState([]);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
+  const navigate = useNavigate();
   const token = session?.access_token;
 
   useEffect(() => {
@@ -36,15 +38,18 @@ export default function Dashboard({ session }) {
           fetch(`${API_BASE}/emotion-history-summary`, { headers }),
         ]);
 
+        if (!analyticsRes.ok) throw new Error("Analytics fetch failed");
+
         const analyticsData = await analyticsRes.json();
-        const trendData = await trendRes.json();
-        const historyData = await historyRes.json();
+        const trendData = trendRes.ok ? await trendRes.json() : [];
+        const historyData = historyRes.ok ? await historyRes.json() : [];
 
         setAnalytics(analyticsData);
         setTrendData(trendData);
         setHistory(historyData);
       } catch (err) {
         console.error(err);
+        setError("Unable to load dashboard data.");
       } finally {
         setLoading(false);
       }
@@ -61,21 +66,25 @@ export default function Dashboard({ session }) {
     );
   }
 
+  if (error) {
+    return <div style={styles.centered}>{error}</div>;
+  }
+
   if (!analytics) return null;
 
+  const stability = analytics.stability_score || 0;
+
   const stabilityColor =
-    analytics.stability_score >= 80
+    stability >= 80
       ? "#4ADE80"
-      : analytics.stability_score >= 60
+      : stability >= 60
       ? "#60A5FA"
-      : analytics.stability_score >= 40
+      : stability >= 40
       ? "#FACC15"
       : "#F87171";
 
   const circumference = 2 * Math.PI * 70;
-  const offset =
-    circumference -
-    (analytics.stability_score / 100) * circumference;
+  const offset = circumference - (stability / 100) * circumference;
 
   return (
     <div style={styles.page}>
@@ -85,16 +94,24 @@ export default function Dashboard({ session }) {
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div>
+        <div style={styles.heroLeft}>
           <h1 style={styles.heading}>
             Welcome back, {session.user.email}
           </h1>
           <p style={styles.subtext}>
             Emotional clarity through reflection
           </p>
+
+          <motion.button
+            style={styles.ctaButton}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => navigate("/voice")}
+          >
+            🎙 Start New Reflection
+          </motion.button>
         </div>
 
-        {/* Radial Stability */}
         <div style={styles.radialWrapper}>
           <svg width="180" height="180">
             <circle
@@ -119,18 +136,14 @@ export default function Dashboard({ session }) {
             />
           </svg>
           <div style={styles.radialText}>
-            <h2>{analytics.stability_score}</h2>
+            <h2>{stability}</h2>
             <span>Stability</span>
           </div>
         </div>
       </motion.div>
 
       {/* TREND GRAPH */}
-      <motion.div
-        style={styles.card}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-      >
+      <motion.div style={styles.card}>
         <h2 style={styles.sectionTitle}>Emotional Trend</h2>
         <ResponsiveContainer width="100%" height={300}>
           <AreaChart data={trendData}>
@@ -154,25 +167,19 @@ export default function Dashboard({ session }) {
         </ResponsiveContainer>
       </motion.div>
 
-      {/* DISCOMFORT ALERT */}
+      {/* NEGATIVE ALERT */}
       {analytics.consecutive_negative >= 3 && (
-        <motion.div
-          style={styles.alert}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
+        <motion.div style={styles.alert}>
           You’ve experienced recurring negative emotions recently.
         </motion.div>
       )}
 
-      {/* REFLECTION TIMELINE */}
-      <motion.div
-        style={styles.card}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-      >
+      {/* HISTORY */}
+      <motion.div style={styles.card}>
         <h2 style={styles.sectionTitle}>Past Reflections</h2>
-
+        {history.length === 0 && (
+          <p style={{ color: "#aaa" }}>No reflections yet.</p>
+        )}
         {history.map((item, index) => (
           <div key={index} style={styles.timelineItem}>
             <div>
@@ -184,36 +191,6 @@ export default function Dashboard({ session }) {
           </div>
         ))}
       </motion.div>
-
-      {/* GROWTH STATS */}
-      <motion.div
-        style={styles.statsGrid}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-      >
-        <StatCard label="Total Reflections" value={analytics.total_entries} />
-        <StatCard
-          label="Trend"
-          value={analytics.trend.toUpperCase()}
-        />
-        <StatCard
-          label="Consecutive Negative"
-          value={analytics.consecutive_negative}
-        />
-        <StatCard
-          label="Avg Stability"
-          value={analytics.stability_score}
-        />
-      </motion.div>
-    </div>
-  );
-}
-
-function StatCard({ label, value }) {
-  return (
-    <div style={styles.statCard}>
-      <h3>{value}</h3>
-      <p>{label}</p>
     </div>
   );
 }
@@ -235,17 +212,28 @@ const styles = {
     padding: "30px",
     borderRadius: "20px",
     backdropFilter: "blur(20px)",
+    flexWrap: "wrap",
+    gap: "20px"
   },
-  heading: {
-    fontSize: "28px",
-    marginBottom: "10px",
+  heroLeft: {
+    display: "flex",
+    flexDirection: "column"
   },
-  subtext: {
-    color: "#aaa",
+  heading: { fontSize: "28px", marginBottom: "10px" },
+  subtext: { color: "#aaa" },
+  ctaButton: {
+    marginTop: "20px",
+    padding: "12px 24px",
+    fontSize: "15px",
+    fontWeight: "600",
+    borderRadius: "12px",
+    border: "none",
+    cursor: "pointer",
+    background: "linear-gradient(135deg, #8B5CF6, #6366F1)",
+    color: "#fff",
+    boxShadow: "0 8px 20px rgba(139,92,246,0.3)"
   },
-  radialWrapper: {
-    position: "relative",
-  },
+  radialWrapper: { position: "relative" },
   radialText: {
     position: "absolute",
     top: "50%",
@@ -258,12 +246,8 @@ const styles = {
     padding: "30px",
     borderRadius: "20px",
     marginBottom: "30px",
-    backdropFilter: "blur(20px)",
   },
-  sectionTitle: {
-    marginBottom: "20px",
-    fontSize: "20px",
-  },
+  sectionTitle: { marginBottom: "20px", fontSize: "20px" },
   alert: {
     background: "#7f1d1d",
     padding: "20px",
@@ -276,30 +260,12 @@ const styles = {
     padding: "15px",
     borderBottom: "1px solid rgba(255,255,255,0.1)",
   },
-  timelineEmotion: {
-    fontWeight: "bold",
-    marginTop: "5px",
-  },
-  timelineSummary: {
-    color: "#ccc",
-    marginTop: "5px",
-  },
+  timelineEmotion: { fontWeight: "bold", marginTop: "5px" },
+  timelineSummary: { color: "#ccc", marginTop: "5px" },
   verseBadge: {
     background: "#8B5CF6",
     padding: "8px 15px",
     borderRadius: "12px",
-    height: "fit-content",
-  },
-  statsGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-    gap: "20px",
-  },
-  statCard: {
-    background: "rgba(255,255,255,0.05)",
-    padding: "20px",
-    borderRadius: "20px",
-    textAlign: "center",
   },
   centered: {
     display: "flex",

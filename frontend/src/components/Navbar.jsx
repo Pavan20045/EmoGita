@@ -6,8 +6,21 @@ function Navbar({ session }) {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    navigate("/");
+    try {
+      // Sign out from Supabase
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        console.error("Logout error:", error.message);
+        return;
+      }
+
+      // Redirect to landing page
+      navigate("/", { replace: true });
+
+    } catch (err) {
+      console.error("Unexpected logout error:", err);
+    }
   };
 
   return (
@@ -26,7 +39,10 @@ function Navbar({ session }) {
               {session.user.email}
             </span>
 
-            <button className="nav-link logout-btn" onClick={handleLogout}>
+            <button
+              className="nav-link logout-btn"
+              onClick={handleLogout}
+            >
               Logout
             </button>
           </>

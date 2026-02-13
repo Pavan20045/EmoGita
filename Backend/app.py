@@ -2,6 +2,7 @@ import os
 import uuid
 import warnings
 import torch
+import numpy as np
 import torch.nn as nn
 import whisper
 from flask import Flask, request, jsonify
@@ -19,9 +20,32 @@ import google.generativeai as genai
 from supabase import create_client, Client
 from functools import wraps
 from dotenv import load_dotenv
+from flask import jsonify
+from datetime import datetime
+from collections import Counter
+import nltk
+
+try:
+    nltk.data.find("tokenizers/punkt")
+except LookupError:
+    nltk.download("punkt")
+    nltk.download("punkt_tab")
+
+EMOTION_SCORE_MAP = {
+    "happy": 1,
+    "calm": 1,
+    "neutral": 0,
+    "sad": -1,
+    "angry": -1,
+    "fear": -1,
+    "disgust": -1
+}
 
 load_dotenv()
 
+NEGATIVE_EMOTIONS = ["sad", "angry", "fear", "disgust"]
+POSITIVE_EMOTIONS = ["happy", "calm"]
+NEUTRAL_EMOTIONS = ["neutral"]
 
 genai.configure(
     api_key=os.environ.get("GEMINI_API_KEY")
@@ -308,6 +332,135 @@ def store_emotion():
     }).execute()
 
     return jsonify({"status": "stored"}), 201
+
+@app.route("/emotion-analytics")
+@require_auth
+def emotion_analytics():
+    user_id = request.user.id
+
+    response = supabase.table("emotion_history") \
+        .select("final_emotion, created_at") \
+        .eq("user_id", user_id) \
+        .order("created_at", desc=False) \
+        .execute()
+
+    data = response.data
+
+    if not data:
+        return jsonify({
+            "stability_score": 50,
+            "trend": "stable",
+            "consecutive_negative": 0,
+            "total_entries": 0
+        })
+
+    scores = [
+        EMOTION_SCORE_MAP.get(entry["final_emotion"].lower(), 0)
+        for entry in data
+    ]
+
+    total = len(scores)
+
+    # Stability based on emotional variance
+    std_dev = np.std(scores)
+    stability_score = int((1 - std_dev) * 100)
+    stability_score = max(0, min(100, stability_score))
+
+    # Trend detection using moving average
+    window = 5
+    if total >= window * 2:
+        recent_avg = np.mean(scores[-window:])
+        previous_avg = np.mean(scores[-2*window:-window])
+
+        if recent_avg > previous_avg:
+            trend = "improving"
+        elif recent_avg < previous_avg:
+            trend = "declining"
+        else:
+            trend = "stable"
+    else:
+        trend = "stable"
+
+    # Consecutive negative detection
+    consecutive_negative = 0
+    for score in reversed(scores):
+        if score < 0:
+            consecutive_negative += 1
+        else:
+            break
+
+    return jsonify({
+        "stability_score": stability_score,
+        "trend": trend,
+        "consecutive_negative": consecutive_negative,
+        "total_entries": total
+    })
+
+
+@app.route("/emotion-trend")
+@require_auth
+def emotion_trend():
+    user_id = request.user.id
+
+    response = supabase.table("emotion_history") \
+        .select("final_emotion, created_at") \
+        .eq("user_id", user_id) \
+        .order("created_at", desc=False) \
+        .execute()
+
+    data = response.data
+
+    if not data:
+        return jsonify([])
+
+    scores = [
+        EMOTION_SCORE_MAP.get(entry["final_emotion"].lower(), 0)
+        for entry in data
+    ]
+
+    trend_data = []
+
+    for i in range(len(scores)):
+        subset = scores[:i+1]
+        std_dev = np.std(subset)
+        stability = int((1 - std_dev) * 100)
+        stability = max(0, min(100, stability))
+
+        trend_data.append({
+            "date": data[i]["created_at"][:10],
+            "score": stability
+        })
+
+    return jsonify(trend_data)
+
+
+@app.route("/emotion-history-summary")
+@require_auth
+def emotion_history_summary():
+    user_id = request.user.id
+
+    response = supabase.table("emotion_history") \
+        .select("final_emotion, created_at") \
+        .eq("user_id", user_id) \
+        .order("created_at", desc=True) \
+        .limit(10) \
+        .execute()
+
+    data = response.data
+
+    summaries = []
+
+    for entry in data:
+        emotion = entry["final_emotion"]
+
+        summaries.append({
+            "date": entry["created_at"][:10],
+            "emotion": emotion,
+            "summary": f"You were feeling {emotion} during this reflection.",
+            "verse_reference": "Bhagavad Gita"
+        })
+
+    return jsonify(summaries)
 
 # --------------------------------------------------
 # GET EMOTION HISTORY

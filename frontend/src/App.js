@@ -14,6 +14,7 @@ import TextEmotion from "./pages/TextEmotion";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import ProfileOnboarding from "./pages/ProfileOnboarding";
+import Dashboard from "./pages/Dashboard";
 
 import "./styles/app.css";
 
@@ -22,46 +23,72 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Restore session on refresh
+    let isMounted = true;
+
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
+      if (isMounted) {
+        setSession(data.session ?? null);
+        setLoading(false);
+      }
     });
 
-    // Listen for login/logout
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+      if (isMounted) {
+        setSession(session ?? null);
+      }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  if (loading) return null; // avoid flicker
+
+  if (loading) return null;
 
   return (
     <BrowserRouter>
       <Navbar session={session} />
 
       <Routes>
+        {/* Root Route */}
+        <Route
+          path="/"
+          element={session ? <Navigate to="/dashboard" /> : <Landing />}
+        />
+
         {/* Public Routes */}
-        <Route path="/" element={<Landing />} />
         <Route path="/text-emotion" element={<TextEmotion />} />
         <Route path="/processing" element={<Processing />} />
 
         {/* Auth Routes */}
         <Route
           path="/register"
-          element={!session ? <Register /> : <Navigate to="/" />}
+          element={!session ? <Register /> : <Navigate to="/dashboard" replace />}
         />
 
         <Route
           path="/login"
-          element={!session ? <Login /> : <Navigate to="/" />}
+          element={!session ? <Login /> : <Navigate to="/dashboard" replace />}
         />
 
+
+
         {/* Protected Routes */}
+        <Route
+          path="/dashboard"
+          element={
+            session ? (
+              <Dashboard session={session} />
+            ) : (
+              <Navigate to="/login" />
+            )
+          }
+        />
+
         <Route
           path="/voice"
           element={session ? <VoiceInput /> : <Navigate to="/login" />}

@@ -13,3 +13,6 @@ nltk
 dotenv
 google.genai
 google.generativeai
+numpy
+supabase
+scikit-learn
