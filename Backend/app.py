@@ -12,7 +12,7 @@ from pydub.utils import which
 import librosa
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
-from qdrant_client.models import Filter, FieldCondition, MatchValue  # noqa: F401
+from qdrant_client.models import Filter, FieldCondition, MatchValue, VectorParams, Distance, PointStruct  # noqa: F401
 from transformers import Wav2Vec2Processor, Wav2Vec2ForSequenceClassification
 from transformers.utils import logging as hf_logging
 from nltk.tokenize import word_tokenize
@@ -38,7 +38,7 @@ EMOTION_SCORE_MAP = {
     "sad": -1,
     "angry": -1,
     "fear": -1,
-    "disgust": -1
+    "disgust": -1,
 }
 
 load_dotenv()
@@ -47,9 +47,7 @@ NEGATIVE_EMOTIONS = ["sad", "angry", "fear", "disgust"]
 POSITIVE_EMOTIONS = ["happy", "calm"]
 NEUTRAL_EMOTIONS = ["neutral"]
 
-genai.configure(
-    api_key=os.environ.get("GEMINI_API_KEY")
-)
+genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
 
 gemini_model = genai.GenerativeModel("gemini-2.5-flash")
 
@@ -175,6 +173,7 @@ CORS(app)
 # AUTH DECORATOR
 # --------------------------------------------------
 
+
 def require_auth(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -192,7 +191,9 @@ def require_auth(f):
             return jsonify({"error": "Invalid or expired token"}), 401
 
         return f(*args, **kwargs)
+
     return wrapper
+
 
 # ---------------- RAG SETUP ----------------
 
@@ -200,12 +201,27 @@ QDRANT_URL = os.getenv("Cluster_End_point")
 QDRANT_API_KEY = os.getenv("Api_Key")
 
 qdrant_client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY)
-rag_collection = "emogita_gita"
+RAG_COLLECTION = "emogita_gita"
+USER_REFLECTIONS_COLLECTION = "user_reflections"
+
 # Initialize Embedder (This downloads the model if you don't have it)
 print("Loading embedding model...")
-RAG_COLLECTION = "emogita_gita"
 rag_embedder = SentenceTransformer("all-MiniLM-L6-v2")
 print("Model loaded.")
+
+# Initialize User Context Collection
+try:
+    qdrant_client.get_collection(USER_REFLECTIONS_COLLECTION)
+except Exception:
+    print(f"Attempting to create collection {USER_REFLECTIONS_COLLECTION}...")
+    try:
+        qdrant_client.create_collection(
+            collection_name=USER_REFLECTIONS_COLLECTION,
+            vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+        )
+    except Exception as e:
+        if "already exists" not in str(e).lower():
+            raise e
 
 # --------------------------------------------------
 # ROUTES
@@ -238,6 +254,7 @@ def predict_voice_emotion():
 
     return jsonify({"emotion": LABEL_MAP[pred], "probabilities": probs.tolist()})
 
+
 # --------------------------------------------------
 # SPEECH TO TEXT ROUTE
 # --------------------------------------------------
@@ -259,6 +276,7 @@ def speech_to_text():
     result = whisper_model.transcribe(wav)
 
     return jsonify({"text": result["text"].strip()})
+
 
 # --------------------------------------------------
 # TEXT EMOTION ROUTE
@@ -294,6 +312,7 @@ def fuse_emotions(voice_probs, text_probs):
     idx = int(torch.tensor(fused).argmax().item())
     return LABEL_MAP[idx], fused
 
+
 # --------------------------------------------------
 # FUSE EMOTION ROUTE
 # --------------------------------------------------
@@ -314,6 +333,7 @@ def fuse_emotion():
 
     return jsonify({"final_emotion": final_emotion, "fused_probabilities": fused_probs})
 
+
 # --------------------------------------------------
 # STORE EMOTION HISTORY
 # --------------------------------------------------
@@ -325,142 +345,197 @@ def store_emotion():
     if not data or "final_emotion" not in data or "emotion_probabilities" not in data:
         return jsonify({"error": "Invalid payload"}), 400
 
-    supabase.table("emotion_history").insert({
-        "user_id": request.user.id,
-        "final_emotion": data["final_emotion"],
-        "emotion_probabilities": data["emotion_probabilities"]
-    }).execute()
+    transcribed_text = data.get("transcribedText")
+
+    supabase.table("emotion_history").insert(
+        {
+            "user_id": request.user.id,
+            "final_emotion": data["final_emotion"],
+            "emotion_probabilities": data["emotion_probabilities"],
+        }
+    ).execute()
+
+    if transcribed_text:
+        vector = rag_embedder.encode(transcribed_text).tolist()
+        point_id = str(uuid.uuid4())
+        
+        qdrant_client.upsert(
+            collection_name=USER_REFLECTIONS_COLLECTION,
+            points=[
+                PointStruct(
+                    id=point_id,
+                    vector=vector,
+                    payload={
+                        "user_id": request.user.id,
+                        "text": transcribed_text,
+                        "emotion": data["final_emotion"],
+                        "created_at": datetime.now().isoformat()
+                    }
+                )
+            ]
+        )
 
     return jsonify({"status": "stored"}), 201
+
 
 @app.route("/emotion-analytics")
 @require_auth
 def emotion_analytics():
-    user_id = request.user.id
+    try:
+        user_id = request.user.id
 
-    response = supabase.table("emotion_history") \
-        .select("final_emotion, created_at") \
-        .eq("user_id", user_id) \
-        .order("created_at", desc=False) \
-        .execute()
+        response = (
+            supabase.table("emotion_history")
+            .select("final_emotion, created_at")
+            .eq("user_id", user_id)
+            .order("created_at", desc=False)
+            .execute()
+        )
 
-    data = response.data
+        data = response.data
 
-    if not data:
-        return jsonify({
-            "stability_score": 50,
-            "trend": "stable",
-            "consecutive_negative": 0,
-            "total_entries": 0
-        })
+        if not data:
+            return jsonify(
+                {
+                    "stability_score": 50,
+                    "trend": "stable",
+                    "consecutive_negative": 0,
+                    "total_entries": 0,
+                }
+            )
 
-    scores = [
-        EMOTION_SCORE_MAP.get(entry["final_emotion"].lower(), 0)
-        for entry in data
-    ]
+        scores = [
+            EMOTION_SCORE_MAP.get(entry.get("final_emotion", "").lower(), 0) if entry.get("final_emotion") else 0 for entry in data
+        ]
 
-    total = len(scores)
+        total = len(scores)
 
-    # Stability based on emotional variance
-    std_dev = np.std(scores)
-    stability_score = int((1 - std_dev) * 100)
-    stability_score = max(0, min(100, stability_score))
+        # Stability score based on positive vs negative emotions
+        # Average score is between -1 and 1. Normalize to 0-100 scale.
+        avg_score = np.mean(scores)
+        stability_score = int(((avg_score + 1) / 2) * 100)
+        stability_score = max(0, min(100, stability_score))
 
-    # Trend detection using moving average
-    window = 5
-    if total >= window * 2:
-        recent_avg = np.mean(scores[-window:])
-        previous_avg = np.mean(scores[-2*window:-window])
+        # Trend detection using moving average
+        window = 5
+        if total >= window * 2:
+            recent_avg = np.mean(scores[-window:])
+            previous_avg = np.mean(scores[-2 * window : -window])
 
-        if recent_avg > previous_avg:
-            trend = "improving"
-        elif recent_avg < previous_avg:
-            trend = "declining"
+            if recent_avg > previous_avg:
+                trend = "improving"
+            elif recent_avg < previous_avg:
+                trend = "declining"
+            else:
+                trend = "stable"
         else:
             trend = "stable"
-    else:
-        trend = "stable"
 
-    # Consecutive negative detection
-    consecutive_negative = 0
-    for score in reversed(scores):
-        if score < 0:
-            consecutive_negative += 1
-        else:
-            break
+        # Consecutive negative detection
+        consecutive_negative = 0
+        for score in reversed(scores):
+            if score < 0:
+                consecutive_negative += 1
+            else:
+                break
 
-    return jsonify({
-        "stability_score": stability_score,
-        "trend": trend,
-        "consecutive_negative": consecutive_negative,
-        "total_entries": total
-    })
+        return jsonify(
+            {
+                "stability_score": stability_score,
+                "trend": trend,
+                "consecutive_negative": consecutive_negative,
+                "total_entries": total,
+            }
+        )
+    except Exception as e:
+        import traceback
+        print("ERROR IN emotion_analytics:", e)
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
 
 @app.route("/emotion-trend")
 @require_auth
 def emotion_trend():
-    user_id = request.user.id
+    try:
+        user_id = request.user.id
 
-    response = supabase.table("emotion_history") \
-        .select("final_emotion, created_at") \
-        .eq("user_id", user_id) \
-        .order("created_at", desc=False) \
-        .execute()
+        response = (
+            supabase.table("emotion_history")
+            .select("final_emotion, created_at")
+            .eq("user_id", user_id)
+            .order("created_at", desc=False)
+            .execute()
+        )
 
-    data = response.data
+        data = response.data
 
-    if not data:
-        return jsonify([])
+        if not data:
+            return jsonify([])
 
-    scores = [
-        EMOTION_SCORE_MAP.get(entry["final_emotion"].lower(), 0)
-        for entry in data
-    ]
+        scores = [
+            EMOTION_SCORE_MAP.get(entry.get("final_emotion", "").lower(), 0) if entry.get("final_emotion") else 0 for entry in data
+        ]
 
-    trend_data = []
+        trend_data = []
 
-    for i in range(len(scores)):
-        subset = scores[:i+1]
-        std_dev = np.std(subset)
-        stability = int((1 - std_dev) * 100)
-        stability = max(0, min(100, stability))
+        for i in range(len(scores)):
+            subset = scores[: i + 1]
+            
+            # Calculate stability for this subset using same logic
+            avg_score = np.mean(subset)
+            stability = int(((avg_score + 1) / 2) * 100)
+            stability = max(0, min(100, stability))
 
-        trend_data.append({
-            "date": data[i]["created_at"][:10],
-            "score": stability
-        })
+            # Use index `i` plus date to keep lines unique even if on same day
+            trend_data.append({"date": data[i]["created_at"][:10], "score": stability, "index": i})
 
-    return jsonify(trend_data)
+        return jsonify(trend_data)
+    except Exception as e:
+        import traceback
+        print("ERROR IN emotion_trend:", e)
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
 
 @app.route("/emotion-history-summary")
 @require_auth
 def emotion_history_summary():
-    user_id = request.user.id
+    try:
+        user_id = request.user.id
 
-    response = supabase.table("emotion_history") \
-        .select("final_emotion, created_at") \
-        .eq("user_id", user_id) \
-        .order("created_at", desc=True) \
-        .limit(10) \
-        .execute()
+        response = (
+            supabase.table("emotion_history")
+            .select("final_emotion, created_at")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .limit(10)
+            .execute()
+        )
 
-    data = response.data
+        data = response.data
 
-    summaries = []
+        summaries = []
 
-    for entry in data:
-        emotion = entry["final_emotion"]
+        for entry in data:
+            emotion = entry.get("final_emotion", "Unknown")
 
-        summaries.append({
-            "date": entry["created_at"][:10],
-            "emotion": emotion,
-            "summary": f"You were feeling {emotion} during this reflection.",
-            "verse_reference": "Bhagavad Gita"
-        })
+            summaries.append(
+                {
+                    "date": entry["created_at"][:10] if "created_at" in entry else "Unknown",
+                    "emotion": emotion,
+                    "summary": f"You were feeling {emotion} during this reflection.",
+                    "verse_reference": "Bhagavad Gita",
+                }
+            )
 
-    return jsonify(summaries)
+        return jsonify(summaries)
+    except Exception as e:
+        import traceback
+        print("ERROR IN emotion_history_summary:", e)
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
 
 # --------------------------------------------------
 # GET EMOTION HISTORY
@@ -481,6 +556,7 @@ def get_emotion_history():
 
     return jsonify(response.data), 200
 
+
 # --------------------------------------------------
 # RAG - BHAGAVAD GITA
 # --------------------------------------------------
@@ -498,37 +574,54 @@ def search_gita():
 
         # 🔹 Emotion-augmented query
         augmented_query = (
-            f"The user is experiencing {emotion}. "
-            f"Their situation is: {query_text}"
+            f"The user is experiencing {emotion}. Their situation is: {query_text}"
         )
 
         query_vector = rag_embedder.encode(augmented_query).tolist()
+
+        # Try to find relevant past context to return alongside verses
+        past_context_texts = []
+        try:
+            native_query_vec = rag_embedder.encode(query_text).tolist()
+            past_context_results = qdrant_client.search(
+                collection_name=USER_REFLECTIONS_COLLECTION,
+                query_vector=native_query_vec,
+                query_filter=Filter(
+                    must=[FieldCondition(key="user_id", match=MatchValue(value=request.user.id))]
+                ),
+                limit=2,
+                with_payload=True,
+            )
+            for hit in past_context_results:
+                past_context_texts.append(f"Previously felt {hit.payload.get('emotion')}: {hit.payload.get('text')}")
+        except Exception as e:
+            print(f"Warning: Past Context Qdrant Error: {e}")
 
         results = qdrant_client.search(
             collection_name=RAG_COLLECTION,
             query_vector=query_vector,
             limit=5,
-            with_payload=True
+            with_payload=True,
         )
 
         verses = []
         for hit in results:
-            verses.append({
-                "chapter": hit.payload.get("chapter"),
-                "verse": hit.payload.get("verse"),
-                "text": hit.payload.get("text"),
-                "emotion": hit.payload.get("emotion"),
-                "score": hit.score
-            })
+            verses.append(
+                {
+                    "chapter": hit.payload.get("chapter"),
+                    "verse": hit.payload.get("verse"),
+                    "text": hit.payload.get("text"),
+                    "emotion": hit.payload.get("emotion"),
+                    "score": hit.score,
+                }
+            )
 
-        return jsonify({
-            "status": "success",
-            "results": verses
-        })
+        return jsonify({"status": "success", "results": verses, "past_context": past_context_texts})
 
     except Exception as e:
         print("RAG Error:", e)
         return jsonify({"error": str(e)}), 500
+
 
 @app.route("/rag-gita-explain", methods=["POST"])
 @require_auth
@@ -539,14 +632,18 @@ def rag_gita_explain():
         user_text = data.get("text")
         emotion = data.get("emotion")
         verses = data.get("verses")
+        past_context = data.get("past_context", [])
 
         if not user_text or not emotion or not verses:
             return jsonify({"error": "Missing required fields"}), 400
 
-        verses_text = "\n".join([
-            f"Chapter {v['chapter']}, Verse {v['verse']}: {v['text']}"
-            for v in verses
-        ])
+        verses_text = "\n".join(
+            [f"Chapter {v['chapter']}, Verse {v['verse']}: {v['text']}" for v in verses]
+        )
+
+        context_str = ""
+        if past_context:
+            context_str = "\n\nRelevant past reflections from the user:\n" + "\n".join(past_context)
 
         prompt = f"""
 You are an empathetic spiritual guide inspired by the Bhagavad Gita.
@@ -555,34 +652,34 @@ User situation:
 "{user_text}"
 
 Detected emotional state:
-"{emotion}"
+"{emotion}"{context_str}
 
 Relevant Bhagavad Gita verses:
 {verses_text}
 
 Instructions:
 1. Reflect the user's situation in simple words.
-2. Explain how the Bhagavad Gita verses relate to this situation.
-3. Provide calm, practical guidance inspired by Krishna.
-4. Keep the tone compassionate and non-preachy.
-5. Do not quote verses excessively; explain their meaning.
+2. If relevant past reflections are provided, acknowledge them softly to show you understand their ongoing journey. Empathize with how their feelings might be evolving or repeating based on the past.
+3. Explain how the Bhagavad Gita verses relate to this situation.
+4. Provide calm, practical guidance inspired by Krishna.
+5. Keep the tone compassionate and non-preachy.
+6. Do not quote verses excessively; explain their meaning.
 
 Structure the response as:
 - Understanding the situation
 - Gita-based guidance
 - Practical takeaway
+- Do not give excessive philosophical discourse; focus on actionable insights and keep the explanation concise.
 """
 
         response = gemini_model.generate_content(prompt)
 
-        return jsonify({
-            "status": "success",
-            "explanation": response.text
-        })
+        return jsonify({"status": "success", "explanation": response.text})
 
     except Exception as e:
         print("Gemini RAG Explain Error:", e)
         return jsonify({"error": str(e)}), 500
+
 
 @app.route("/rag-gita-verse-explain", methods=["POST"])
 @require_auth
@@ -607,8 +704,8 @@ User emotional state:
 "{emotion}"
 
 Bhagavad Gita verse:
-Chapter {verse['chapter']}, Verse {verse['verse']}:
-"{verse['text']}"
+Chapter {verse["chapter"]}, Verse {verse["verse"]}:
+"{verse["text"]}"
 
 Task:
 Explain in 1–2 sentences why this verse is relevant to the user's situation
@@ -617,16 +714,19 @@ and emotional state. Be clear, supportive, and practical.
 
         response = gemini_model.generate_content(prompt)
 
-        return jsonify({
-            "reason": response.text.strip()
-        })
+        return jsonify({"reason": response.text.strip()})
 
     except Exception as e:
         print("Verse Explain Error:", e)
         return jsonify({"error": str(e)}), 500
 
+
 # --------------------------------------------------
 # RUN
+# --------------------------------------------------
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
 # --------------------------------------------------
 
 if __name__ == "__main__":

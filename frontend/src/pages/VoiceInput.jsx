@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import VoiceRecorder from "../components/VoiceRecorder";
+import { motion } from "framer-motion";
 import {
   sendAudioForVoiceEmotion,
   speechToText,
@@ -40,21 +41,27 @@ function VoiceInput() {
   };
 
   return (
-    <div className="page">
-      <div className="card">
-        <h2>Speak or Upload Audio</h2>
+    <div className="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 70px)' }}>
+      <motion.div 
+        className="glass-card"
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        style={{ textAlign: 'center', maxWidth: '500px' }}
+      >
+        <h2 style={{ marginBottom: '10px' }}>Speak or Upload Audio</h2>
+        <p style={{ marginBottom: '40px' }}>Express yourself naturally to get personalized guidance.</p>
 
         <VoiceRecorder onAudioReady={setAudioBlob} />
 
         <button
-          className="primary-btn"
-          style={{ marginTop: "20px" }}
+          className="btn-primary"
+          style={{ marginTop: "40px", width: '100%', padding: '16px' }}
           disabled={!audioBlob}
           onClick={handleAnalyze}
         >
           Analyze Emotion
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -57,15 +57,15 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
 
-          {error && <p style={{ color: "#dc2626" }}>{error}</p>}
-          {success && <p style={{ color: "#16a34a" }}>{success}</p>}
+          {error && <p className="auth-error">{error}</p>}
+          {success && <p style={{ color: "var(--success)" }}>{success}</p>}
 
-          <button type="submit" className="primary-btn">
+          <button type="submit" className="primary-btn" style={{ width: '100%', padding: '16px' }}>
             Login
           </button>
         </form>
 
-        <p style={{ marginTop: "16px", fontSize: "14px" }}>
+        <p className="form-footer">
           Don’t have an account? <Link to="/register">Create one</Link>
         </p>
       </div>

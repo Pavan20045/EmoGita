@@ -18,10 +18,14 @@ function VoiceEmotionPage() {
     };
 
     return (
-        <div>
-            <h2>Voice Emotion Detection</h2>
-            <VoiceRecorder onStop={handleAudioStop} />
-            <EmotionDisplay emotion={emotion} />
+        <div className="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 70px)' }}>
+            <div className="glass-card" style={{ textAlign: "center", maxWidth: "600px" }}>
+                <h2 style={{ marginBottom: "30px" }}>Voice Emotion Detection</h2>
+                <VoiceRecorder onAudioReady={handleAudioStop} />
+                <div style={{ marginTop: "30px" }}>
+                    <EmotionDisplay emotion={emotion} />
+                </div>
+            </div>
         </div>
     );
 }

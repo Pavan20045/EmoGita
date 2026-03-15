@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { motion } from "framer-motion";
 
 function EmotionResult({ session }) {
   const navigate = useNavigate();
@@ -11,25 +12,17 @@ function EmotionResult({ session }) {
 
   if (!voice || !text || !finalResult) {
     return (
-      <div className="page">
-        <div className="card">
+      <div className="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 70px)' }}>
+        <div className="glass-card" style={{ maxWidth: "500px", textAlign: "center" }}>
           <h2>No Emotion Data Found</h2>
         </div>
       </div>
     );
   }
 
-  const emotionLabels = [
-    "Angry",
-    "Disgust",
-    "Fear",
-    "Happiness",
-    "Neutral",
-    "Confidence",
-    "Sadness"
-  ];
-
   async function storeEmotion() {
+    if (!session) return;
+    const transcribedText = localStorage.getItem("transcribedText");
     try {
       await fetch("http://127.0.0.1:5000/store-emotion", {
         method: "POST",
@@ -38,6 +31,7 @@ function EmotionResult({ session }) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
+          transcribedText: transcribedText,
           final_emotion: finalResult.final_emotion,
           emotion_probabilities: finalResult.fused_probabilities
         })
@@ -54,14 +48,14 @@ function EmotionResult({ session }) {
     if (!transcribedText || !finalemotion) return;
 
     try {
-      setIsLoading(true); // START LOADING
+      setIsLoading(true);
 
       await storeEmotion();
 
       const ragResponse = await fetch("http://127.0.0.1:5000/rag-gita", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${session.access_token}`,
+          "Authorization": `Bearer ${session?.access_token || ""}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
@@ -71,77 +65,74 @@ function EmotionResult({ session }) {
       });
 
       const ragData = await ragResponse.json();
-
-      localStorage.setItem(
-        "gitaResults",
-        JSON.stringify(ragData.results)
-      );
+      localStorage.setItem("gitaResults", JSON.stringify(ragData.results));
 
       const explainResponse = await fetch(
         "http://127.0.0.1:5000/rag-gita-explain",
         {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${session.access_token}`,
+            "Authorization": `Bearer ${session?.access_token || ""}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
             text: transcribedText,
             emotion: finalemotion,
-            verses: ragData.results
+            verses: ragData.results,
+            past_context: ragData.past_context
           })
         }
       );
 
       const explainData = await explainResponse.json();
-
-      localStorage.setItem(
-        "gitaExplanation",
-        explainData.explanation
-      );
+      localStorage.setItem("gitaExplanation", explainData.explanation);
 
       navigate("/guidance");
     } catch (err) {
       console.error("RAG error:", err);
     } finally {
-      setIsLoading(false); // STOP LOADING
+      setIsLoading(false);
     }
   }
 
   return (
-    <div className="page">
-      <div className="card">
-        <h2>Emotion Analysis Result</h2>
+    <div className="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 70px)', padding: '40px 20px' }}>
+      <motion.div className="glass-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} style={{ maxWidth: '650px', width: '100%' }}>
+        <h2 style={{ textAlign: "center", marginBottom: "40px" }}>Analysis Result</h2>
 
-        <div className="emotion-section">
-          <h3>Voice-Based Emotion</h3>
-          <p className="emotion-main">{voice.emotion}</p>
+        <div style={{ display: "flex", gap: "20px", marginBottom: "20px", flexWrap: "wrap" }}>
+          <div style={{ flex: 1, minWidth: "200px", background: "rgba(255,255,255,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid var(--surface-border)", textAlign: "center" }}>
+            <h3 style={{ fontSize: "1.05rem", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.5px" }}>Voice Tone</h3>
+            <p style={{ fontSize: "1.6rem", fontWeight: "600", color: "var(--text-main)", textTransform: "capitalize", margin: 0 }}>{voice.emotion}</p>
+          </div>
+
+          <div style={{ flex: 1, minWidth: "200px", background: "rgba(255,255,255,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid var(--surface-border)", textAlign: "center" }}>
+            <h3 style={{ fontSize: "1.05rem", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.5px" }}>Text Meaning</h3>
+            <p style={{ fontSize: "1.6rem", fontWeight: "600", color: "var(--text-main)", textTransform: "capitalize", margin: 0 }}>{text.emotion}</p>
+          </div>
         </div>
 
-        <div className="emotion-section">
-          <h3>Text-Based Emotion</h3>
-          <p className="emotion-main">{text.emotion}</p>
-        </div>
-
-        <div className="emotion-section final">
-          <h3>Final Fused Emotion</h3>
-          <p className="emotion-main final-emotion">
+        <div style={{ background: "linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(13, 148, 136, 0.15))", padding: "30px", borderRadius: "16px", border: "1px solid rgba(245, 158, 11, 0.3)", textAlign: "center", margin: "30px 0 40px" }}>
+          <h3 style={{ fontSize: "1.1rem", color: "var(--text-muted)", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px", fontWeight: "600" }}>True Emotion Detected</h3>
+          <p className="font-serif text-gradient" style={{ fontSize: "2.8rem", fontWeight: "700", textTransform: "capitalize", margin: 0 }}>
             {finalResult.final_emotion}
           </p>
         </div>
 
-        <div style={{ marginTop: "30px", textAlign: "center" }}>
-          <button
-            className="primary-btn"
-            onClick={handleRag}
-            disabled={isLoading}
-          >
-            {isLoading
-              ? "Generating Guidance..."
-              : "Get Bhagavad Gita Guidance"}
-          </button>
-        </div>
-      </div>
+        <button
+          className="btn-primary"
+          style={{ width: "100%", padding: "18px", fontSize: "1.15rem" }}
+          onClick={handleRag}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg className="loader-circle" style={{ width: '24px', height: '24px', marginRight: '12px', borderTopColor: 'white', borderWidth: '3px' }}></svg>
+              Generating Guidance...
+            </span>
+          ) : "Get Bhagavad Gita Guidance"}
+        </button>
+      </motion.div>
     </div>
   );
 }

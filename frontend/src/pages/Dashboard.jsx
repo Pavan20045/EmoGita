@@ -41,15 +41,22 @@ export default function Dashboard({ session }) {
         if (!analyticsRes.ok) throw new Error("Analytics fetch failed");
 
         const analyticsData = await analyticsRes.json();
-        const trendData = trendRes.ok ? await trendRes.json() : [];
+        const trendDataRaw = trendRes.ok ? await trendRes.json() : [];
         const historyData = historyRes.ok ? await historyRes.json() : [];
+
+        // Add zero-width spaces based on the index to make the dates strictly unique 
+        // to Recharts without affecting their visual display. This fixes the Tooltip hover glitch.
+        const trendData = trendDataRaw.map((item, idx) => ({
+            ...item,
+            uniqueDate: item.date + "\u200B".repeat(idx)
+        }));
 
         setAnalytics(analyticsData);
         setTrendData(trendData);
         setHistory(historyData);
       } catch (err) {
-        console.error(err);
-        setError("Unable to load dashboard data.");
+        console.error("Dashboard Fetch Error Pipeline:", err);
+        setError(`Unable to load dashboard data. ${err.message}`);
       } finally {
         setLoading(false);
       }
@@ -60,225 +67,260 @@ export default function Dashboard({ session }) {
 
   if (loading) {
     return (
-      <div style={styles.centered}>
-        <div style={styles.loader}></div>
+      <div className="loader-wrapper" style={{ height: "100vh" }}>
+        <div className="loader-circle"></div>
       </div>
     );
   }
 
   if (error) {
-    return <div style={styles.centered}>{error}</div>;
+    return <div className="page-container"><p style={{ color: 'var(--danger)', textAlign: 'center' }}>{error}</p></div>;
   }
 
   if (!analytics) return null;
 
   const stability = analytics.stability_score || 0;
 
+  // New Score color logic (Higher is better, meaning more positive)
   const stabilityColor =
-    stability >= 80
-      ? "#4ADE80"
-      : stability >= 60
-      ? "#60A5FA"
-      : stability >= 40
-      ? "#FACC15"
-      : "#F87171";
+    stability >= 75
+      ? "#10b981" // vibrant emerald for heavily positive
+      : stability >= 50
+      ? "#3b82f6" // blue for standard/neutral
+      : stability >= 25
+      ? "#f59e0b" // amber for leaning negative
+      : "#ef4444"; // red for highly negative
 
   const circumference = 2 * Math.PI * 70;
   const offset = circumference - (stability / 100) * circumference;
 
   return (
-    <div style={styles.page}>
-      {/* HERO SECTION */}
+    <div className="page-container" style={{ maxWidth: '1400px' }}>
+      
+      {/* HEADER SECTION */}
       <motion.div
-        style={styles.hero}
-        initial={{ opacity: 0, y: 30 }}
+        className="glass-card"
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "30px", flexWrap: "wrap", gap: "20px", padding: '30px 40px' }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div style={styles.heroLeft}>
-          <h1 style={styles.heading}>
-            Welcome back, {session.user.email}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <h1 className="font-serif text-gradient" style={{ fontSize: "2.4rem", marginBottom: "8px" }}>
+            Welcome back, {session.user.email.split('@')[0]}
           </h1>
-          <p style={styles.subtext}>
-            Emotional clarity through reflection
+          <p style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-muted)' }}>
+            Track your emotional clarity and Bhagavad Gita insights.
           </p>
-
-          <motion.button
-            style={styles.ctaButton}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => navigate("/voice")}
-          >
-            🎙 Start New Reflection
-          </motion.button>
         </div>
 
-        <div style={styles.radialWrapper}>
-          <svg width="180" height="180">
-            <circle
-              cx="90"
-              cy="90"
-              r="70"
-              stroke="#2e2e4d"
-              strokeWidth="15"
-              fill="none"
-            />
-            <circle
-              cx="90"
-              cy="90"
-              r="70"
-              stroke={stabilityColor}
-              strokeWidth="15"
-              fill="none"
-              strokeDasharray={circumference}
-              strokeDashoffset={offset}
-              strokeLinecap="round"
-              transform="rotate(-90 90 90)"
-            />
+        <motion.button
+          className="btn-primary"
+          style={{ padding: "16px 32px" }}
+          whileHover={{ scale: 1.05, boxShadow: "0 8px 25px rgba(245, 158, 11, 0.4)" }}
+          whileTap={{ scale: 0.97 }}
+          onClick={() => navigate("/voice")}
+        >
+          <svg style={{ width: "20px", height: "20px", marginRight: "10px", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }} viewBox="0 0 24 24">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+            <line x1="8" y1="23" x2="16" y2="23"></line>
           </svg>
-          <div style={styles.radialText}>
-            <h2>{stability}</h2>
-            <span>Stability</span>
+          Record Reflection
+        </motion.button>
+      </motion.div>
+
+      {/* THREE PILLAR STATS */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '30px', marginBottom: '30px' }}>
+        
+        {/* SCORE CARD */}
+        <motion.div className="glass-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '30px' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <div>
+                <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '10px' }}>Positivity Index</h3>
+                <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', maxWidth: '150px' }}>Your ratio of positive emotional states.</p>
+            </div>
+            <div style={{ position: "relative" }}>
+              <svg width="120" height="120">
+                <circle cx="60" cy="60" r="45" stroke="var(--surface-border)" strokeWidth="10" fill="none" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="45"
+                  stroke={stabilityColor}
+                  strokeWidth="10"
+                  fill="none"
+                  strokeDasharray={2 * Math.PI * 45}
+                  strokeDashoffset={(2 * Math.PI * 45) - (stability / 100) * (2 * Math.PI * 45)}
+                  strokeLinecap="round"
+                  transform="rotate(-90 60 60)"
+                  style={{ transition: 'stroke-dashoffset 1s ease-in-out' }}
+                />
+              </svg>
+              <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
+                <h2 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--text-main)' }}>{stability}</h2>
+              </div>
+            </div>
+        </motion.div>
+
+        {/* TREND CARD */}
+        <motion.div className="glass-card" style={{ padding: '30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+            <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px' }}>Current Trend</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <div style={{ 
+                    background: analytics.trend === 'improving' ? 'rgba(16, 185, 129, 0.15)' : analytics.trend === 'declining' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(148, 163, 184, 0.15)',
+                    color: analytics.trend === 'improving' ? '#10b981' : analytics.trend === 'declining' ? '#ef4444' : '#94a3b8',
+                    padding: '12px', borderRadius: '12px'
+                }}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        {analytics.trend === 'improving' && <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline> }
+                        {analytics.trend === 'improving' && <polyline points="17 6 23 6 23 12"></polyline> }
+                        {analytics.trend === 'declining' && <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline> }
+                        {analytics.trend === 'declining' && <polyline points="17 18 23 18 23 12"></polyline> }
+                        {analytics.trend === 'stable' && <line x1="4" y1="12" x2="20" y2="12"></line>}
+                        {analytics.trend === 'stable' && <polyline points="14 6 20 12 14 18"></polyline>}
+                    </svg>
+                </div>
+                <div>
+                    <h2 style={{ margin: 0, fontSize: '1.8rem', textTransform: 'capitalize' }}>{analytics.trend || "stable"}</h2>
+                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>Over the last few sessions</p>
+                </div>
+            </div>
+        </motion.div>
+
+        {/* TOTAL CARD */}
+         <motion.div className="glass-card" style={{ padding: '30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+            <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px' }}>Journey Milestones</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <div style={{ background: 'rgba(13, 148, 136, 0.15)', color: 'var(--secondary)', padding: '12px', borderRadius: '12px' }}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h2 style={{ margin: 0, fontSize: '1.8rem' }}>{analytics.total_entries || 0}</h2>
+                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>Total Reflections Logged</p>
+                </div>
+            </div>
+        </motion.div>
+
+      </div>
+
+       {/* NEGATIVE ALERT */}
+       {analytics.consecutive_negative >= 3 && (
+        <motion.div 
+            initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
+            style={{ background: "rgba(239, 68, 68, 0.15)", border: "1px solid rgba(239, 68, 68, 0.3)", padding: "24px 30px", borderRadius: "16px", marginBottom: "30px", color: "#fca5a5", display: 'flex', alignItems: 'center', gap: '16px' }}
+        >
+          <div style={{ background: 'rgba(239,68,68,0.2)', padding: '10px', borderRadius: '50%' }}>
+            <svg style={{ width: '28px', height: '28px', color: '#ef4444' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
           </div>
-        </div>
-      </motion.div>
-
-      {/* TREND GRAPH */}
-      <motion.div style={styles.card}>
-        <h2 style={styles.sectionTitle}>Emotional Trend</h2>
-        <ResponsiveContainer width="100%" height={300}>
-          <AreaChart data={trendData}>
-            <defs>
-              <linearGradient id="colorTrend" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <XAxis dataKey="date" stroke="#aaa" />
-            <YAxis stroke="#aaa" />
-            <Tooltip />
-            <Area
-              type="monotone"
-              dataKey="score"
-              stroke="#8B5CF6"
-              fillOpacity={1}
-              fill="url(#colorTrend)"
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </motion.div>
-
-      {/* NEGATIVE ALERT */}
-      {analytics.consecutive_negative >= 3 && (
-        <motion.div style={styles.alert}>
-          You’ve experienced recurring negative emotions recently.
+          <div>
+              <h3 style={{ margin: '0 0 4px 0', color: '#f87171', fontSize: '1.2rem' }}>Noticeable Emotional Strain</h3>
+              <p style={{ margin: 0, color: '#fca5a5' }}>You’ve experienced {analytics.consecutive_negative} consecutive challenging reflections recently. Please remember to take care of yourself.</p>
+          </div>
         </motion.div>
       )}
 
-      {/* HISTORY */}
-      <motion.div style={styles.card}>
-        <h2 style={styles.sectionTitle}>Past Reflections</h2>
-        {history.length === 0 && (
-          <p style={{ color: "#aaa" }}>No reflections yet.</p>
-        )}
-        {history.map((item, index) => (
-          <div key={index} style={styles.timelineItem}>
-            <div>
-              <strong>{item.date}</strong>
-              <p style={styles.timelineEmotion}>{item.emotion}</p>
-              <p style={styles.timelineSummary}>{item.summary}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 5fr)', gap: '30px' }}>
+          {/* TREND GRAPH */}
+          <motion.div className="glass-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: "30px" }}>
+              <h2 className="font-serif" style={{ fontSize: "1.8rem", margin: 0 }}>Emotional Positivity Trend</h2>
             </div>
-            <div style={styles.verseBadge}>{item.verse_reference}</div>
-          </div>
-        ))}
-      </motion.div>
+            
+            <ResponsiveContainer width="100%" height={360}>
+              <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorTrend" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                {/* Use the unique date with invisible characters so Recharts Tooltips don't merge identical string dates */}
+                <XAxis 
+                    dataKey="uniqueDate" 
+                    stroke="var(--text-muted)" 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tick={{ fontSize: 12 }} 
+                    dy={10} 
+                />
+                <YAxis stroke="var(--text-muted)" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} domain={[0, 100]} />
+                <Tooltip 
+                    contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', borderColor: 'var(--surface-border)', borderRadius: '12px', color: 'var(--text-main)', backdropFilter: 'blur(8px)' }} 
+                    itemStyle={{ color: 'var(--primary)', fontWeight: 'bold' }} 
+                />
+                <Area
+                  type="monotone"
+                  dataKey="score"
+                  stroke="var(--primary)"
+                  strokeWidth={4}
+                  fillOpacity={1}
+                  fill="url(#colorTrend)"
+                  animationDuration={1500}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </motion.div>
+
+          {/* HISTORY */}
+          <motion.div className="glass-card" style={{ display: 'flex', flexDirection: 'column' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
+            <h2 className="font-serif" style={{ fontSize: "1.8rem", marginBottom: "24px" }}>Recent History</h2>
+            
+            {history.length === 0 ? (
+              <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <p style={{ color: "var(--text-muted)", textAlign: "center", fontStyle: 'italic' }}>No reflections yet. Complete your first session to see insights here.</p>
+              </div>
+            ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px", overflowY: "auto", paddingRight: '10px', maxHeight: '380px' }}>
+                {history.map((item, index) => (
+                    <div key={index} style={{ 
+                        padding: "20px", background: "rgba(255,255,255,0.02)", 
+                        borderRadius: "16px", border: "1px solid var(--surface-border)", 
+                        transition: 'transform 0.2s', cursor: 'default' 
+                    }} className="history-item">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <strong style={{ color: "var(--text-muted)", fontSize: "0.85rem", letterSpacing: '0.5px' }}>{item.date}</strong>
+                            <div style={{
+                                background: "rgba(245, 158, 11, 0.15)",
+                                border: "1px solid rgba(245, 158, 11, 0.3)",
+                                padding: "4px 10px",
+                                borderRadius: "8px",
+                                color: "var(--primary)",
+                                fontSize: "0.75rem",
+                                fontWeight: "600",
+                                display: 'flex', alignItems: 'center', gap: '6px'
+                            }}>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                                {item.verse_reference}
+                            </div>
+                        </div>
+                        <p style={{ fontWeight: "700", color: "var(--primary)", margin: "0 0 6px 0", fontSize: "1.15rem", textTransform: "capitalize" }}>{item.emotion}</p>
+                        <p style={{ color: "var(--text-muted)", margin: 0, fontSize: '0.95rem', lineHeight: "1.5" }}>{item.summary}</p>
+                    </div>
+                ))}
+                </div>
+            )}
+          </motion.div>
+      </div>
+      
+      <style>{`
+        .history-item:hover {
+            transform: translateY(-2px);
+            background: rgba(255,255,255,0.04) !important;
+            border-color: rgba(245, 158, 11, 0.4) !important;
+        }
+        /* Custom scrollbar for history */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.4); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(245, 158, 11, 0.6); }
+      `}</style>
     </div>
   );
 }
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    padding: "40px",
-    background: "linear-gradient(135deg, #0f0f1f, #1b1b3a)",
-    color: "#fff",
-    fontFamily: "Inter, sans-serif",
-  },
-  hero: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: "40px",
-    background: "rgba(255,255,255,0.05)",
-    padding: "30px",
-    borderRadius: "20px",
-    backdropFilter: "blur(20px)",
-    flexWrap: "wrap",
-    gap: "20px"
-  },
-  heroLeft: {
-    display: "flex",
-    flexDirection: "column"
-  },
-  heading: { fontSize: "28px", marginBottom: "10px" },
-  subtext: { color: "#aaa" },
-  ctaButton: {
-    marginTop: "20px",
-    padding: "12px 24px",
-    fontSize: "15px",
-    fontWeight: "600",
-    borderRadius: "12px",
-    border: "none",
-    cursor: "pointer",
-    background: "linear-gradient(135deg, #8B5CF6, #6366F1)",
-    color: "#fff",
-    boxShadow: "0 8px 20px rgba(139,92,246,0.3)"
-  },
-  radialWrapper: { position: "relative" },
-  radialText: {
-    position: "absolute",
-    top: "50%",
-    left: "50%",
-    transform: "translate(-50%, -50%)",
-    textAlign: "center",
-  },
-  card: {
-    background: "rgba(255,255,255,0.05)",
-    padding: "30px",
-    borderRadius: "20px",
-    marginBottom: "30px",
-  },
-  sectionTitle: { marginBottom: "20px", fontSize: "20px" },
-  alert: {
-    background: "#7f1d1d",
-    padding: "20px",
-    borderRadius: "15px",
-    marginBottom: "30px",
-  },
-  timelineItem: {
-    display: "flex",
-    justifyContent: "space-between",
-    padding: "15px",
-    borderBottom: "1px solid rgba(255,255,255,0.1)",
-  },
-  timelineEmotion: { fontWeight: "bold", marginTop: "5px" },
-  timelineSummary: { color: "#ccc", marginTop: "5px" },
-  verseBadge: {
-    background: "#8B5CF6",
-    padding: "8px 15px",
-    borderRadius: "12px",
-  },
-  centered: {
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    height: "100vh",
-  },
-  loader: {
-    width: "40px",
-    height: "40px",
-    border: "4px solid #8B5CF6",
-    borderTop: "4px solid transparent",
-    borderRadius: "50%",
-    animation: "spin 1s linear infinite",
-  },
-};

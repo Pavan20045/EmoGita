@@ -1,130 +1,162 @@
+import React from "react";
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 
 function Landing() {
   return (
-    <div className="landing-container">
-
+    <div className="page-container">
       {/* HERO SECTION */}
-      <section className="hero">
-        <h1>EmoGita</h1>
-        <p className="hero-subtitle">
-          Emotion-Aware Guidance Inspired by the Bhagavad Gita
+      <motion.section 
+        className="hero" 
+        style={{ textAlign: 'center', margin: '80px auto 100px', maxWidth: '1000px' }}
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8 }}
+      >
+        <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '20px', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: 'var(--primary)', fontWeight: '600', marginBottom: '24px' }}>
+          Ancient Wisdom meets Modern AI
+        </div>
+        
+        <h1 style={{ fontSize: '4.5rem', lineHeight: '1.1', marginBottom: '24px' }}>
+          Find Inner Peace with <span className="text-gradient">EmoGita</span>
+        </h1>
+        
+        <p className="font-serif" style={{ fontSize: '1.4rem', color: 'var(--text-muted)', maxWidth: '750px', margin: '0 auto 40px', lineHeight: '1.6' }}>
+          Speak your mind. Let our dual-engine AI understand your true feelings, and receive empathetic, real-time guidance grounded in the timeless philosophy of the Bhagavad Gita.
         </p>
 
-        <p className="hero-description">
-          Speak your thoughts. Let AI understand your emotions.
-          Receive personalized wisdom rooted in timeless philosophy.
-        </p>
-
-        <div className="hero-buttons">
-          <Link to="/register" className="primary-btn">
-            Join Emogita
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '24px' }}>
+          <Link to="/register" className="btn-primary" style={{ padding: '18px 40px', fontSize: '1.15rem' }}>
+            Start Your Journey
           </Link>
-
-          <Link to="/login" className="secondary-btn">
-            Login
+          <Link to="/login" className="btn-secondary" style={{ padding: '18px 40px', fontSize: '1.15rem' }}>
+            Sign In
           </Link>
         </div>
-      </section>
+      </motion.section>
 
       {/* HOW IT WORKS */}
-      <section className="how-it-works">
-        <h2>How EmoGita Works</h2>
+      <motion.section 
+        style={{ marginTop: '140px', textAlign: 'center' }}
+        initial={{ opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-100px" }}
+      >
+        <h2 style={{ fontSize: '2.8rem', marginBottom: '16px' }}>How Reality Unfolds</h2>
+        <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
+          We map your expressions to the deep knowledge of the Gita in 4 seamless steps.
+        </p>
 
-        <div className="steps">
-          <div className="step-card">
-            <div className="step-icon">🎤</div>
-            <h3>1. Speak Freely</h3>
-            <p>
-              Record your voice or describe your situation.
-              We analyze both tone and words.
-            </p>
-          </div>
-
-          <div className="step-card">
-            <div className="step-icon">🧠</div>
-            <h3>2. Emotion Detection</h3>
-            <p>
-              Our AI combines speech and text signals
-              to understand your true emotional state.
-            </p>
-          </div>
-
-          <div className="step-card">
-            <div className="step-icon">📖</div>
-            <h3>3. Personalized Guidance</h3>
-            <p>
-              Receive context-aware Bhagavad Gita wisdom
-              aligned with your emotional journey.
-            </p>
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '30px', textAlign: 'left' }}>
+          {[
+            { 
+              step: "01", 
+              title: "Free Expression", 
+              desc: "Press record and speak naturally about whatever troubles or excites you. No typing needed." 
+            },
+            { 
+              step: "02", 
+              title: "Dual Analysis", 
+              desc: "Our engine analyzes both the semantic meaning of your words and the acoustic tone of your voice." 
+            },
+            { 
+              step: "03", 
+              title: "Emotional Fusion", 
+              desc: "A custom neural network calculates a unified Positivity Index and maps your exact emotional state." 
+            },
+            { 
+              step: "04", 
+              title: "Timeless Wisdom", 
+              desc: "Receive the perfect verse from the Bhagavad Gita, explained empathetically for your specific situation." 
+            }
+          ].map((item, idx) => (
+            <motion.div 
+              key={idx}
+              className="glass-card hoverable-card" 
+              style={{ padding: '40px 30px', position: 'relative', overflow: 'hidden' }}
+              whileHover={{ y: -8 }}
+            >
+              <div style={{ position: 'absolute', top: '-15px', right: '-10px', fontSize: '6rem', fontWeight: '800', color: 'rgba(255, 255, 255, 0.03)', zIndex: 0 }}>
+                {item.step}
+              </div>
+              <div style={{ position: 'relative', zIndex: 1 }}>
+                <div style={{ width: '40px', height: '4px', background: 'var(--primary)', marginBottom: '20px', borderRadius: '4px' }}></div>
+                <h3 style={{ fontSize: '1.4rem', color: 'var(--text-main)', marginBottom: '16px' }}>{item.title}</h3>
+                <p style={{ margin: 0, fontSize: '1rem', lineHeight: '1.6' }}>{item.desc}</p>
+              </div>
+            </motion.div>
+          ))}
         </div>
-      </section>
+      </motion.section>
 
       {/* WHY EMOGITA */}
-      <section className="why-section">
-        <h2>Why EmoGita?</h2>
+      <motion.section 
+        style={{ marginTop: '160px', textAlign: 'center' }}
+        initial={{ opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-100px" }}
+      >
+        <h2 style={{ fontSize: '2.8rem', marginBottom: '16px' }}>The EmoGita Difference</h2>
+        <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
+          Moving beyond random quotes to provide genuine emotional architecture.
+        </p>
 
-        <div className="why-grid">
-
-          <div className="why-card">
-            <h3>Emotion-Driven Recommendations</h3>
-            <p>
-              The app does not show random verses. It analyzes the user’s emotional tone
-              and suggests Gita verses that directly address their current emotional state.
-            </p>
-          </div>
-
-          <div className="why-card">
-            <h3>Voice Interaction</h3>
-            <p>
-              Users speak naturally — no typing required. The app understands their
-              feelings through speech analysis, making it intuitive and accessible.
-            </p>
-          </div>
-
-          <div className="why-card">
-            <h3>Multilingual Support</h3>
-            <p>
-              EmoGita translates recommended verses into multiple languages,
-              increasing accessibility for diverse users.
-            </p>
-          </div>
-
-          <div className="why-card">
-            <h3>Audio Delivery of Wisdom</h3>
-            <p>
-              Instead of just text, the app offers spoken guidance, enhancing engagement
-              and making the content easier to absorb.
-            </p>
-          </div>
-
-          <div className="why-card">
-            <h3>Practical Emotional Support</h3>
-            <p>
-              It bridges traditional spiritual teachings with modern emotional
-              wellbeing tools, offering actionable insights for real-time challenges.
-            </p>
-          </div>
-
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '30px' }}>
+          {[
+            {
+                title: "Precision Context",
+                desc: "We don't just search the Gita for keywords. We map your emotion vector to localized spiritual themes.",
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            },
+            {
+                title: "Vocal Nuance",
+                desc: "Text alone hides the truth. By analyzing pitch, speed, and tone, we uncover what you're truly feeling.",
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            },
+            {
+                title: "Progress Tracking",
+                desc: "Watch your chronological Positivity Index evolve over time via our elegant dashboard analytics.",
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            }
+          ].map((item, idx) => (
+            <div key={idx} className="glass-card hoverable-card" style={{ padding: '40px 30px', textAlign: 'left', display: 'flex', gap: '20px' }}>
+                <div style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(13, 148, 136, 0.15)', color: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: '24px', height: '24px' }}>{item.icon}</div>
+                </div>
+                <div>
+                    <h3 style={{ fontSize: '1.3rem', marginBottom: '12px' }}>{item.title}</h3>
+                    <p style={{ margin: 0, fontSize: '0.95rem' }}>{item.desc}</p>
+                </div>
+            </div>
+          ))}
         </div>
-      </section>
-
+      </motion.section>
 
       {/* FINAL CTA */}
-      <section className="cta-section">
-        <div className="cta-card">
-          <h2>Begin Your Inner Journey Today</h2>
-          <p>
-            Let emotion-aware intelligence guide you with timeless wisdom.
-            Experience clarity, balance, and calm — one conversation at a time.
+      <motion.section 
+        style={{ marginTop: '160px', marginBottom: '100px' }}
+        initial={{ opacity: 0, scale: 0.95 }}
+        whileInView={{ opacity: 1, scale: 1 }}
+        viewport={{ once: true }}
+      >
+        <div className="glass-card" style={{ 
+          textAlign: 'center', 
+          maxWidth: '1000px', 
+          margin: '0 auto',
+          padding: '80px 40px', 
+          background: 'radial-gradient(circle at center, rgba(245, 158, 11, 0.15) 0%, rgba(15, 23, 42, 0) 70%)',
+          border: '1px solid rgba(245, 158, 11, 0.2)'
+        }}>
+          <h2 className="font-serif" style={{ fontSize: '3.5rem', marginBottom: '1.5rem', color: '#fff' }}>Embark on the Path to Clarity</h2>
+          <p style={{ maxWidth: '650px', margin: '0 auto 40px', fontSize: '1.2rem', color: 'var(--text-muted)' }}>
+            Join today to begin tracking your emotional journey and uncovering ancient answers to modern problems.
           </p>
 
-          <Link to="/register" className="cta-btn">
-            Create Your Account
+          <Link to="/register" className="btn-primary" style={{ padding: '18px 48px', fontSize: '1.2rem', borderRadius: '50px' }}>
+            Enter EmoGita
           </Link>
         </div>
-      </section>
+      </motion.section>
 
     </div>
   );

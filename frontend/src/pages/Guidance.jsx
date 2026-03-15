@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 
 function Guidance() {
   const [verses, setVerses] = useState([]);
@@ -22,17 +23,20 @@ function Guidance() {
   useEffect(() => {
     async function fetchVerseReason(verse, index) {
       try {
+        const text = localStorage.getItem("transcribedText");
+        const finalEmo = localStorage.getItem("finalEmotion");
+        
+        if(!text || !finalEmo) return;
+        
         const res = await fetch(
           "http://127.0.0.1:5000/rag-gita-verse-explain",
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              text: localStorage.getItem("transcribedText"),
-              emotion: JSON.parse(
-                localStorage.getItem("finalEmotion")
-              ).final_emotion,
-              verse
+              text: text,
+              emotion: JSON.parse(finalEmo).final_emotion,
+              verse: verse
             })
           }
         );
@@ -57,8 +61,8 @@ function Guidance() {
 
   if (!verses || verses.length === 0) {
     return (
-      <div className="page">
-        <div className="card">
+      <div className="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 70px)' }}>
+        <div className="glass-card" style={{ maxWidth: "500px", textAlign: "center" }}>
           <h2>No Guidance Found</h2>
           <p>Please try again after emotion analysis.</p>
         </div>
@@ -67,56 +71,54 @@ function Guidance() {
   }
 
   return (
-    <div className="page">
-      <div className="card large">
-        <h2>Bhagavad Gita Guidance</h2>
-        <p className="subtitle">
-          Selected verses aligned with your emotional state
-        </p>
+    <div className="page-container" style={{ padding: '40px 20px', maxWidth: '950px', margin: '0 auto' }}>
+      <motion.div className="glass-card" style={{ maxWidth: '100%', padding: '50px 40px' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <div style={{ textAlign: "center", marginBottom: "50px" }}>
+          <h2 className="font-serif text-gradient" style={{ fontSize: "3rem", marginBottom: "12px" }}>Bhagavad Gita Guidance</h2>
+          <p style={{ fontSize: "1.2rem", color: "var(--text-muted)" }}>
+            Selected verses aligned with your current emotional state
+          </p>
+        </div>
 
         {/* ---------- GLOBAL EXPLANATION ---------- */}
         {explanation && (
-          <div className="guidance-explanation">
-            <h3>Understanding Your Situation</h3>
-            <p style={{ whiteSpace: "pre-line" }}>
+          <div style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.2)", padding: "36px", borderRadius: "20px", marginBottom: "50px" }}>
+            <h3 className="font-serif" style={{ color: "var(--primary)", marginBottom: "16px", fontSize: "1.6rem" }}>Understanding Your Situation</h3>
+            <p className="font-sans" style={{ whiteSpace: "pre-line", fontSize: "1.1rem", lineHeight: "1.8", color: "var(--text-main)", margin: 0, opacity: 0.9 }}>
               {explanation}
             </p>
           </div>
         )}
 
         {/* ---------- VERSES ---------- */}
-        <div className="gita-list">
+        <div style={{ display: "flex", flexDirection: "column", gap: "30px" }}>
           {verses.map((v, idx) => (
-            <div key={idx} className="gita-verse-card">
-              <div className="gita-header">
-                <span className="gita-ref">
+            <motion.div key={idx} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.15 }} style={{ background: "rgba(0,0,0,0.25)", border: "1px solid var(--surface-border)", padding: "36px", borderRadius: "24px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "24px", flexWrap: "wrap", gap: "10px" }}>
+                <span className="font-serif" style={{ fontSize: "1.5rem", fontWeight: "700", color: "var(--primary)" }}>
                   Chapter {v.chapter}, Verse {v.verse}
                 </span>
 
                 {v.emotion && (
-                  <span className="gita-emotion">
-                    Emotion: {v.emotion}
+                  <span className="font-sans" style={{ background: "rgba(13, 148, 136, 0.15)", color: "var(--secondary)", padding: "8px 16px", borderRadius: "20px", fontSize: "0.95rem", fontWeight: "600", textTransform: "capitalize" }}>
+                    {v.emotion}
                   </span>
                 )}
               </div>
 
-              <p className="gita-text">{v.text}</p>
+              <p className="font-serif" style={{ fontSize: "1.35rem", lineHeight: "1.8", color: "var(--text-main)", marginBottom: "30px", fontStyle: "italic", borderLeft: "4px solid var(--primary)", paddingLeft: "24px" }}>"{v.text}"</p>
 
               {/* ---------- PER-VERSE REASON ---------- */}
               {verseReasons[idx] && (
-                <div className="verse-reason">
-                  <strong>Why this verse:</strong>
-                  <p>{verseReasons[idx]}</p>
+                <div style={{ background: "rgba(255,255,255,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid rgba(255,255,255,0.05)" }}>
+                  <strong className="font-sans" style={{ color: "var(--text-muted)", display: "block", marginBottom: "10px", fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "1px" }}>Wisdom Insight</strong>
+                  <p className="font-sans" style={{ margin: 0, fontSize: "1.05rem", lineHeight: "1.7", color: "var(--text-main)" }}>{verseReasons[idx]}</p>
                 </div>
               )}
-
-              <div className="gita-score">
-                Relevance Score: {(v.score * 100).toFixed(2)}%
-              </div>
-            </div>
+            </motion.div>
           ))}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

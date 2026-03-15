@@ -22,8 +22,9 @@ export default function ProfileOnboarding() {
   };
 
   return (
-    <div className="onboarding-container">
-      <h2>Tell us about your background</h2>
+    <div className="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 70px)' }}>
+      <div className="glass-card" style={{ maxWidth: '600px', width: '100%' }}>
+        <h2 style={{ marginBottom: "20px" }}>Tell us about your background</h2>
 
       <form onSubmit={handleSubmit}>
         <label>Profession / Background</label>
@@ -65,10 +66,11 @@ export default function ProfileOnboarding() {
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        <small>{description.length}/500</small>
+        <small style={{ display: "block", textAlign: "right", color: "var(--text-muted)", marginTop: "8px" }}>{description.length}/500</small>
 
-        <button type="submit">Continue</button>
+        <button type="submit" className="primary-btn" style={{ width: '100%', marginTop: '20px' }}>Continue</button>
       </form>
+      </div>
     </div>
   );
 }
