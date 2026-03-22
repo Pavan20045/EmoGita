@@ -15,7 +15,7 @@ export const supabase = createClient(
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storage: window.sessionStorage // 🔥 KEY CHANGE
+      storage: window.sessionStorage // KEY CHANGE
     }
   }
 );

@@ -27,7 +27,7 @@ function Login() {
 
   setSuccess("Login successful!");
 
-  // 🔥 Force redirect after successful login
+  // Force redirect after successful login
   if (data?.session) {
     navigate("/dashboard", { replace: true });
   }

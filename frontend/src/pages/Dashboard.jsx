@@ -88,7 +88,7 @@ export default function Dashboard({ session }) {
       : stability >= 50
       ? "#3b82f6" // blue for standard/neutral
       : stability >= 25
-      ? "#f59e0b" // amber for leaning negative
+      ? "#8b5cf6" // purple for leaning negative
       : "#ef4444"; // red for highly negative
 
   const circumference = 2 * Math.PI * 70;
@@ -116,7 +116,7 @@ export default function Dashboard({ session }) {
         <motion.button
           className="btn-primary"
           style={{ padding: "16px 32px" }}
-          whileHover={{ scale: 1.05, boxShadow: "0 8px 25px rgba(245, 158, 11, 0.4)" }}
+          whileHover={{ scale: 1.05, boxShadow: "0 8px 25px rgba(139, 92, 246, 0.4)" }}
           whileTap={{ scale: 0.97 }}
           onClick={() => navigate("/voice")}
         >
@@ -191,7 +191,7 @@ export default function Dashboard({ session }) {
          <motion.div className="glass-card" style={{ padding: '30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
             <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px' }}>Journey Milestones</h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                <div style={{ background: 'rgba(13, 148, 136, 0.15)', color: 'var(--secondary)', padding: '12px', borderRadius: '12px' }}>
+                <div style={{ background: 'rgba(59, 130, 246, 0.15)', color: 'var(--secondary-start)', padding: '12px', borderRadius: '12px' }}>
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
                         <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
@@ -230,15 +230,15 @@ export default function Dashboard({ session }) {
           {/* TREND GRAPH */}
           <motion.div className="glass-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: "30px" }}>
-              <h2 className="font-serif" style={{ fontSize: "1.8rem", margin: 0 }}>Emotional Positivity Trend</h2>
+              <h2 className="font-serif text-gradient-secondary" style={{ fontSize: "1.8rem", margin: 0, display: 'inline-block' }}>Emotional Positivity Trend</h2>
             </div>
             
             <ResponsiveContainer width="100%" height={360}>
               <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorTrend" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.6} />
-                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--primary-start)" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="var(--primary-start)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 {/* Use the unique date with invisible characters so Recharts Tooltips don't merge identical string dates */}
@@ -253,12 +253,12 @@ export default function Dashboard({ session }) {
                 <YAxis stroke="var(--text-muted)" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} domain={[0, 100]} />
                 <Tooltip 
                     contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', borderColor: 'var(--surface-border)', borderRadius: '12px', color: 'var(--text-main)', backdropFilter: 'blur(8px)' }} 
-                    itemStyle={{ color: 'var(--primary)', fontWeight: 'bold' }} 
+                    itemStyle={{ color: 'var(--primary-start)', fontWeight: 'bold' }} 
                 />
                 <Area
                   type="monotone"
                   dataKey="score"
-                  stroke="var(--primary)"
+                  stroke="var(--primary-start)"
                   strokeWidth={4}
                   fillOpacity={1}
                   fill="url(#colorTrend)"
@@ -270,7 +270,7 @@ export default function Dashboard({ session }) {
 
           {/* HISTORY */}
           <motion.div className="glass-card" style={{ display: 'flex', flexDirection: 'column' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
-            <h2 className="font-serif" style={{ fontSize: "1.8rem", marginBottom: "24px" }}>Recent History</h2>
+            <h2 className="font-serif text-gradient" style={{ fontSize: "1.8rem", marginBottom: "24px", display: 'inline-block' }}>Recent History</h2>
             
             {history.length === 0 ? (
               <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
@@ -287,11 +287,11 @@ export default function Dashboard({ session }) {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <strong style={{ color: "var(--text-muted)", fontSize: "0.85rem", letterSpacing: '0.5px' }}>{item.date}</strong>
                             <div style={{
-                                background: "rgba(245, 158, 11, 0.15)",
-                                border: "1px solid rgba(245, 158, 11, 0.3)",
+                                background: "rgba(139, 92, 246, 0.15)",
+                                border: "1px solid rgba(139, 92, 246, 0.3)",
                                 padding: "4px 10px",
                                 borderRadius: "8px",
-                                color: "var(--primary)",
+                                color: "var(--primary-mid)",
                                 fontSize: "0.75rem",
                                 fontWeight: "600",
                                 display: 'flex', alignItems: 'center', gap: '6px'
@@ -300,7 +300,7 @@ export default function Dashboard({ session }) {
                                 {item.verse_reference}
                             </div>
                         </div>
-                        <p style={{ fontWeight: "700", color: "var(--primary)", margin: "0 0 6px 0", fontSize: "1.15rem", textTransform: "capitalize" }}>{item.emotion}</p>
+                        <p style={{ fontWeight: "700", color: "var(--primary-mid)", margin: "0 0 6px 0", fontSize: "1.15rem", textTransform: "capitalize" }}>{item.emotion}</p>
                         <p style={{ color: "var(--text-muted)", margin: 0, fontSize: '0.95rem', lineHeight: "1.5" }}>{item.summary}</p>
                     </div>
                 ))}
@@ -313,13 +313,13 @@ export default function Dashboard({ session }) {
         .history-item:hover {
             transform: translateY(-2px);
             background: rgba(255,255,255,0.04) !important;
-            border-color: rgba(245, 158, 11, 0.4) !important;
+            border-color: rgba(139, 92, 246, 0.4) !important;
         }
         /* Custom scrollbar for history */
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.4); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(245, 158, 11, 0.6); }
+        ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.4); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.6); }
       `}</style>
     </div>
   );

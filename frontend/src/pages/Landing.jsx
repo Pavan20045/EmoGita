@@ -13,7 +13,7 @@ function Landing() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8 }}
       >
-        <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '20px', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: 'var(--primary)', fontWeight: '600', marginBottom: '24px' }}>
+        <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '20px', background: 'rgba(139, 92, 246, 0.15)', border: '1px solid rgba(139, 92, 246, 0.3)', color: 'var(--primary-mid)', fontWeight: '600', marginBottom: '24px' }}>
           Ancient Wisdom meets Modern AI
         </div>
         
@@ -42,7 +42,7 @@ function Landing() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-100px" }}
       >
-        <h2 style={{ fontSize: '2.8rem', marginBottom: '16px' }}>How Reality Unfolds</h2>
+        <h2 className="text-gradient" style={{ fontSize: '2.8rem', marginBottom: '16px', display: 'inline-block' }}>How Reality Unfolds</h2>
         <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
           We map your expressions to the deep knowledge of the Gita in 4 seamless steps.
         </p>
@@ -80,7 +80,7 @@ function Landing() {
                 {item.step}
               </div>
               <div style={{ position: 'relative', zIndex: 1 }}>
-                <div style={{ width: '40px', height: '4px', background: 'var(--primary)', marginBottom: '20px', borderRadius: '4px' }}></div>
+                <div style={{ width: '40px', height: '4px', background: 'var(--primary-mid)', marginBottom: '20px', borderRadius: '4px' }}></div>
                 <h3 style={{ fontSize: '1.4rem', color: 'var(--text-main)', marginBottom: '16px' }}>{item.title}</h3>
                 <p style={{ margin: 0, fontSize: '1rem', lineHeight: '1.6' }}>{item.desc}</p>
               </div>
@@ -96,7 +96,7 @@ function Landing() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-100px" }}
       >
-        <h2 style={{ fontSize: '2.8rem', marginBottom: '16px' }}>The EmoGita Difference</h2>
+        <h2 className="text-gradient-secondary" style={{ fontSize: '2.8rem', marginBottom: '16px', display: 'inline-block' }}>The EmoGita Difference</h2>
         <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
           Moving beyond random quotes to provide genuine emotional architecture.
         </p>
@@ -120,7 +120,7 @@ function Landing() {
             }
           ].map((item, idx) => (
             <div key={idx} className="glass-card hoverable-card" style={{ padding: '40px 30px', textAlign: 'left', display: 'flex', gap: '20px' }}>
-                <div style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(13, 148, 136, 0.15)', color: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: 'var(--primary-start)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ width: '24px', height: '24px' }}>{item.icon}</div>
                 </div>
                 <div>
@@ -144,10 +144,10 @@ function Landing() {
           maxWidth: '1000px', 
           margin: '0 auto',
           padding: '80px 40px', 
-          background: 'radial-gradient(circle at center, rgba(245, 158, 11, 0.15) 0%, rgba(15, 23, 42, 0) 70%)',
-          border: '1px solid rgba(245, 158, 11, 0.2)'
+          background: 'radial-gradient(circle at center, rgba(139, 92, 246, 0.15) 0%, rgba(15, 23, 42, 0) 70%)',
+          border: '1px solid rgba(139, 92, 246, 0.2)'
         }}>
-          <h2 className="font-serif" style={{ fontSize: '3.5rem', marginBottom: '1.5rem', color: '#fff' }}>Embark on the Path to Clarity</h2>
+          <h2 className="font-serif text-gradient" style={{ fontSize: '3.5rem', marginBottom: '1.5rem', display: 'inline-block' }}>Embark on the Path to Clarity</h2>
           <p style={{ maxWidth: '650px', margin: '0 auto 40px', fontSize: '1.2rem', color: 'var(--text-muted)' }}>
             Join today to begin tracking your emotional journey and uncovering ancient answers to modern problems.
           </p>
