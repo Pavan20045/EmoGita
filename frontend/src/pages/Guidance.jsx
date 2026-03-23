@@ -3,10 +3,12 @@ import { motion } from "framer-motion";
 
 const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
 
-function Guidance() {
+function Guidance({ session }) {
   const [verses, setVerses] = useState([]);
   const [explanation, setExplanation] = useState("");
   const [verseReasons, setVerseReasons] = useState({});
+
+  const token = session?.access_token;
 
   useEffect(() => {
     const storedVerses = localStorage.getItem("gitaResults");
@@ -34,7 +36,10 @@ function Guidance() {
           `${API_BASE}/rag-gita-verse-explain`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${token}`
+            },
             body: JSON.stringify({
               text: text,
               emotion: JSON.parse(finalEmo).final_emotion,
