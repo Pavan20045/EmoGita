@@ -168,7 +168,9 @@ supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 # --------------------------------------------------
 
 app = Flask(__name__)
-CORS(app)
+# Allow CORS for all domains, or restrict using FRONTEND_URL env var if provided
+frontend_url = os.environ.get("FRONTEND_URL", "*")
+CORS(app, resources={r"/*": {"origins": frontend_url}})
 # --------------------------------------------------
 # AUTH DECORATOR
 # --------------------------------------------------
@@ -726,8 +728,5 @@ and emotional state. Be clear, supportive, and practical.
 # --------------------------------------------------
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
-# --------------------------------------------------
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    port = int(os.environ.get("PORT", 7860))
+    app.run(host="0.0.0.0", port=port, debug=False)

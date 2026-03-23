@@ -10,9 +10,9 @@ openai-whisper
 pydub
 librosa
 nltk
-dotenv
-google.genai
+python-dotenv
 google.generativeai
 numpy
 supabase
 scikit-learn
+gunicorn

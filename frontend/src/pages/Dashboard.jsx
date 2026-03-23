@@ -11,7 +11,7 @@ import {
   AreaChart,
 } from "recharts";
 
-const API_BASE = "http://localhost:5000";
+const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
 
 export default function Dashboard({ session }) {
   const [analytics, setAnalytics] = useState(null);
@@ -90,9 +90,6 @@ export default function Dashboard({ session }) {
       : stability >= 25
       ? "#8b5cf6" // purple for leaning negative
       : "#ef4444"; // red for highly negative
-
-  const circumference = 2 * Math.PI * 70;
-  const offset = circumference - (stability / 100) * circumference;
 
   return (
     <div className="page-container" style={{ maxWidth: '1400px' }}>
