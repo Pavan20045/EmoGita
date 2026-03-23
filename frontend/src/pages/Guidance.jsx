@@ -81,7 +81,7 @@ function Guidance({ session }) {
     <div className="page-container" style={{ padding: '40px 20px', maxWidth: '950px', margin: '0 auto' }}>
       <motion.div className="glass-card" style={{ maxWidth: '100%', padding: '50px 40px' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         <div style={{ textAlign: "center", marginBottom: "50px" }}>
-          <h2 className="font-serif text-gradient" style={{ fontSize: "3rem", marginBottom: "12px" }}>Bhagavad Gita Guidance</h2>
+          <h2 className="font-serif text-gradient guidance-title">Bhagavad Gita Guidance</h2>
           <p style={{ fontSize: "1.2rem", color: "var(--text-muted)" }}>
             Selected verses aligned with your current emotional state
           </p>

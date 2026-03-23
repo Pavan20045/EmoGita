@@ -102,7 +102,7 @@ export default function Dashboard({ session }) {
         animate={{ opacity: 1, y: 0 }}
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <h1 className="font-serif text-gradient" style={{ fontSize: "2.4rem", marginBottom: "8px" }}>
+          <h1 className="font-serif text-gradient dashboard-title">
             Welcome back, {session.user.email.split('@')[0]}
           </h1>
           <p style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-muted)' }}>
@@ -223,7 +223,7 @@ export default function Dashboard({ session }) {
         </motion.div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 5fr)', gap: '30px' }}>
+      <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 5fr)', gap: '30px' }}>
           {/* TREND GRAPH */}
           <motion.div className="glass-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: "30px" }}>

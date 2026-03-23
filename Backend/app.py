@@ -230,6 +230,10 @@ except Exception:
 # --------------------------------------------------
 
 
+@app.route("/", methods=["GET"])
+def health_check():
+    return jsonify({"status": "ok", "message": "EmoGita API is running on Hugging Face Spaces!"})
+
 @app.route("/predict", methods=["POST"])
 def predict_voice_emotion():
     if "audio_data" not in request.files:

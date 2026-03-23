@@ -116,7 +116,7 @@ function EmotionResult({ session }) {
 
         <div style={{ background: "linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(13, 148, 136, 0.15))", padding: "30px", borderRadius: "16px", border: "1px solid rgba(245, 158, 11, 0.3)", textAlign: "center", margin: "30px 0 40px" }}>
           <h3 style={{ fontSize: "1.1rem", color: "var(--text-muted)", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px", fontWeight: "600" }}>True Emotion Detected</h3>
-          <p className="font-serif text-gradient" style={{ fontSize: "2.8rem", fontWeight: "700", textTransform: "capitalize", margin: 0 }}>
+          <p className="font-serif text-gradient result-title">
             {finalResult.final_emotion}
           </p>
         </div>

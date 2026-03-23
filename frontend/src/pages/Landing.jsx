@@ -17,7 +17,7 @@ function Landing() {
           Ancient Wisdom meets Modern AI
         </div>
         
-        <h1 style={{ fontSize: '4.5rem', lineHeight: '1.1', marginBottom: '24px' }}>
+        <h1 className="hero-title">
           Find Inner Peace with <span className="text-gradient">EmoGita</span>
         </h1>
         
@@ -42,7 +42,7 @@ function Landing() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-100px" }}
       >
-        <h2 className="text-gradient" style={{ fontSize: '2.8rem', marginBottom: '16px', display: 'inline-block' }}>How Reality Unfolds</h2>
+        <h2 className="text-gradient section-title">How Reality Unfolds</h2>
         <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
           We map your expressions to the deep knowledge of the Gita in 4 seamless steps.
         </p>
@@ -96,7 +96,7 @@ function Landing() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-100px" }}
       >
-        <h2 className="text-gradient-secondary" style={{ fontSize: '2.8rem', marginBottom: '16px', display: 'inline-block' }}>The EmoGita Difference</h2>
+        <h2 className="text-gradient-secondary section-title">The EmoGita Difference</h2>
         <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
           Moving beyond random quotes to provide genuine emotional architecture.
         </p>
@@ -147,7 +147,7 @@ function Landing() {
           background: 'radial-gradient(circle at center, rgba(139, 92, 246, 0.15) 0%, rgba(15, 23, 42, 0) 70%)',
           border: '1px solid rgba(139, 92, 246, 0.2)'
         }}>
-          <h2 className="font-serif text-gradient" style={{ fontSize: '3.5rem', marginBottom: '1.5rem', display: 'inline-block' }}>Embark on the Path to Clarity</h2>
+          <h2 className="font-serif text-gradient cta-title">Embark on the Path to Clarity</h2>
           <p style={{ maxWidth: '650px', margin: '0 auto 40px', fontSize: '1.2rem', color: 'var(--text-muted)' }}>
             Join today to begin tracking your emotional journey and uncovering ancient answers to modern problems.
           </p>
