@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
+const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
+
 function Guidance() {
   const [verses, setVerses] = useState([]);
   const [explanation, setExplanation] = useState("");
@@ -29,7 +31,7 @@ function Guidance() {
         if(!text || !finalEmo) return;
         
         const res = await fetch(
-          "http://127.0.0.1:5000/rag-gita-verse-explain",
+          `${API_BASE}/rag-gita-verse-explain`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },

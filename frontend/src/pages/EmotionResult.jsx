@@ -2,6 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { motion } from "framer-motion";
 
+const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
+
 function EmotionResult({ session }) {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -24,7 +26,7 @@ function EmotionResult({ session }) {
     if (!session) return;
     const transcribedText = localStorage.getItem("transcribedText");
     try {
-      await fetch("http://127.0.0.1:5000/store-emotion", {
+      await fetch(`${API_BASE}/store-emotion`, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${session.access_token}`,
@@ -52,7 +54,7 @@ function EmotionResult({ session }) {
 
       await storeEmotion();
 
-      const ragResponse = await fetch("http://127.0.0.1:5000/rag-gita", {
+      const ragResponse = await fetch(`${API_BASE}/rag-gita`, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${session?.access_token || ""}`,
@@ -68,7 +70,7 @@ function EmotionResult({ session }) {
       localStorage.setItem("gitaResults", JSON.stringify(ragData.results));
 
       const explainResponse = await fetch(
-        "http://127.0.0.1:5000/rag-gita-explain",
+        `${API_BASE}/rag-gita-explain`,
         {
           method: "POST",
           headers: {
