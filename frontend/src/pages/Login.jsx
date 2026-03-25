@@ -6,6 +6,7 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
 
@@ -13,6 +14,7 @@ function Login() {
     e.preventDefault();
     setError("");
     setSuccess("");
+    setIsLoading(true);
 
     try {
       const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
@@ -26,6 +28,7 @@ function Login() {
 
       if (!response.ok) {
         setError(data.error || "Login failed");
+        setIsLoading(false);
         return;
       }
 
@@ -42,6 +45,7 @@ function Login() {
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError("Network error. Please try again.");
+      setIsLoading(false);
     }
   };
 
@@ -72,8 +76,13 @@ function Login() {
           {error && <p className="auth-error">{error}</p>}
           {success && <p style={{ color: "var(--success)" }}>{success}</p>}
 
-          <button type="submit" className="primary-btn" style={{ width: '100%', padding: '16px' }}>
-            Login
+          <button type="submit" className="primary-btn" style={{ width: '100%', padding: '16px' }} disabled={isLoading}>
+            {isLoading ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+                <div className="loader-circle" style={{ width: '20px', height: '20px', borderWidth: '2px', borderColor: 'rgba(255,255,255,0.3)', borderTopColor: 'white' }}></div>
+                Logging in...
+              </div>
+            ) : "Login"}
           </button>
         </form>
 

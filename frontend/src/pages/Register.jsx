@@ -8,6 +8,7 @@ function Register() {
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
 
@@ -15,6 +16,7 @@ function Register() {
     e.preventDefault();
     setError("");
     setSuccess("");
+    setIsLoading(true);
 
     try {
       const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
@@ -28,6 +30,7 @@ function Register() {
 
       if (!response.ok) {
         setError(data.error || "Registration failed");
+        setIsLoading(false);
         return;
       }
 
@@ -38,6 +41,7 @@ function Register() {
       }, 1200);
     } catch (err) {
       setError("Network error. Please try again.");
+      setIsLoading(false);
     }
   };
 
@@ -95,8 +99,13 @@ function Register() {
           {error && <p className="auth-error">{error}</p>}
           {success && <p style={{ color: "var(--success)" }}>{success}</p>}
 
-          <button type="submit" className="primary-btn" style={{ width: '100%', padding: '16px', marginTop: '10px' }}>
-            Create Account
+          <button type="submit" className="primary-btn" style={{ width: '100%', padding: '16px', marginTop: '10px' }} disabled={isLoading}>
+            {isLoading ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+                <div className="loader-circle" style={{ width: '20px', height: '20px', borderWidth: '2px', borderColor: 'rgba(255,255,255,0.3)', borderTopColor: 'white' }}></div>
+                Creating Account...
+              </div>
+            ) : "Create Account"}
           </button>
         </form>
 
