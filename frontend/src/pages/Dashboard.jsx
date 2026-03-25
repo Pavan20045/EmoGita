@@ -134,29 +134,42 @@ export default function Dashboard({ session }) {
         <motion.div className="glass-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '30px' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <div>
                 <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '10px', fontWeight: '700' }}>Positivity Index</h3>
-                <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', maxWidth: '150px' }}>Your ratio of positive emotional states.</p>
+                <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', maxWidth: '150px' }}>
+                  {analytics.total_entries > 0 ? 'Your ratio of positive emotional states.' : 'Start a reflection to view your score.'}
+                </p>
             </div>
-            <div style={{ position: "relative" }}>
-              <svg width="120" height="120">
-                <circle cx="60" cy="60" r="45" stroke="var(--surface-border)" strokeWidth="10" fill="none" />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="45"
-                  stroke={stabilityColor}
-                  strokeWidth="10"
-                  fill="none"
-                  strokeDasharray={2 * Math.PI * 45}
-                  strokeDashoffset={(2 * Math.PI * 45) - (stability / 100) * (2 * Math.PI * 45)}
-                  strokeLinecap="round"
-                  transform="rotate(-90 60 60)"
-                  style={{ transition: 'stroke-dashoffset 1s ease-in-out' }}
-                />
-              </svg>
-              <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
-                <h2 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--text-main)' }}>{stability}</h2>
+            {analytics.total_entries > 0 ? (
+              <div style={{ position: "relative" }}>
+                <svg width="120" height="120">
+                  <circle cx="60" cy="60" r="45" stroke="var(--surface-border)" strokeWidth="10" fill="none" />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="45"
+                    stroke={stabilityColor}
+                    strokeWidth="10"
+                    fill="none"
+                    strokeDasharray={2 * Math.PI * 45}
+                    strokeDashoffset={(2 * Math.PI * 45) - (stability / 100) * (2 * Math.PI * 45)}
+                    strokeLinecap="round"
+                    transform="rotate(-90 60 60)"
+                    style={{ transition: 'stroke-dashoffset 1s ease-in-out' }}
+                  />
+                </svg>
+                <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
+                  <h2 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--text-main)' }}>{stability}</h2>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div style={{ width: '120px', height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="120" height="120">
+                  <circle cx="60" cy="60" r="45" stroke="var(--surface-border)" strokeWidth="10" fill="none" />
+                </svg>
+                <div style={{ position: 'absolute', textAlign: 'center' }}>
+                  <span style={{ fontSize: '1.4rem', color: 'var(--text-muted)', fontWeight: '300' }}>—</span>
+                </div>
+              </div>
+            )}
         </motion.div>
 
         {/* TREND CARD */}
