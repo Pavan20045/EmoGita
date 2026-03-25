@@ -1,5 +1,4 @@
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { supabase } from "../supabase";
 import { motion } from "framer-motion";
 import "./Navbar.css";
 
@@ -9,11 +8,8 @@ function Navbar({ session }) {
 
   const handleLogout = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        console.error("Logout error:", error.message);
-        return;
-      }
+      localStorage.removeItem("emogita_session");
+      window.dispatchEvent(new Event("emogita_auth_change"));
       navigate("/", { replace: true });
     } catch (err) {
       console.error("Unexpected logout error:", err);

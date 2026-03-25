@@ -100,14 +100,14 @@ function Guidance({ session }) {
         {/* ---------- VERSES ---------- */}
         <div style={{ display: "flex", flexDirection: "column", gap: "30px" }}>
           {verses.map((v, idx) => (
-            <motion.div key={idx} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.15 }} style={{ background: "rgba(0,0,0,0.25)", border: "1px solid var(--surface-border)", padding: "36px", borderRadius: "24px" }}>
+            <motion.div key={idx} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.15 }} style={{ background: "rgba(45, 24, 16, 0.03)", border: "1px solid var(--surface-border)", padding: "36px", borderRadius: "24px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "24px", flexWrap: "wrap", gap: "10px" }}>
                 <span className="font-serif" style={{ fontSize: "1.5rem", fontWeight: "700", color: "var(--primary)" }}>
                   Chapter {v.chapter}, Verse {v.verse}
                 </span>
 
                 {v.emotion && (
-                  <span className="font-sans" style={{ background: "rgba(13, 148, 136, 0.15)", color: "var(--secondary)", padding: "8px 16px", borderRadius: "20px", fontSize: "0.95rem", fontWeight: "600", textTransform: "capitalize" }}>
+                  <span className="font-sans" style={{ background: "rgba(255, 107, 74, 0.15)", color: "var(--primary-end)", padding: "8px 16px", borderRadius: "20px", fontSize: "0.95rem", fontWeight: "600", textTransform: "capitalize" }}>
                     {v.emotion}
                   </span>
                 )}
@@ -117,7 +117,7 @@ function Guidance({ session }) {
 
               {/* ---------- PER-VERSE REASON ---------- */}
               {verseReasons[idx] && (
-                <div style={{ background: "rgba(255,255,255,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid rgba(255,255,255,0.05)" }}>
+                <div style={{ background: "rgba(45, 24, 16, 0.05)", padding: "24px", borderRadius: "16px", border: "1px solid rgba(45, 24, 16, 0.08)" }}>
                   <strong className="font-sans" style={{ color: "var(--text-muted)", display: "block", marginBottom: "10px", fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "1px" }}>Wisdom Insight</strong>
                   <p className="font-sans" style={{ margin: 0, fontSize: "1.05rem", lineHeight: "1.7", color: "var(--text-main)" }}>{verseReasons[idx]}</p>
                 </div>

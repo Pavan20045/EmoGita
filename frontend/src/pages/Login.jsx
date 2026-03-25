@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { supabase } from "../supabase";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -11,27 +10,40 @@ function Login() {
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  setError("");
-  setSuccess("");
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password
-  });
+    try {
+      const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
+      const response = await fetch(`${API_BASE}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
 
-  if (error) {
-    setError(error.message);
-    return;
-  }
+      const data = await response.json();
 
-  setSuccess("Login successful!");
+      if (!response.ok) {
+        setError(data.error || "Login failed");
+        return;
+      }
 
-  // Force redirect after successful login
-  if (data?.session) {
-    navigate("/dashboard", { replace: true });
-  }
-};
+      setSuccess("Login successful!");
+      
+      const sessionData = {
+        access_token: data.access_token,
+        user: data.user
+      };
+      
+      localStorage.setItem("emogita_session", JSON.stringify(sessionData));
+      window.dispatchEvent(new Event("emogita_auth_change"));
+
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError("Network error. Please try again.");
+    }
+  };
 
 
 

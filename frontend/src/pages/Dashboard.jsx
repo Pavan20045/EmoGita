@@ -84,12 +84,12 @@ export default function Dashboard({ session }) {
   // New Score color logic (Higher is better, meaning more positive)
   const stabilityColor =
     stability >= 75
-      ? "#10b981" // vibrant emerald for heavily positive
+      ? "#059669" // vibrant emerald for heavily positive
       : stability >= 50
-      ? "#3b82f6" // blue for standard/neutral
+      ? "#2563eb" // blue for standard/neutral
       : stability >= 25
-      ? "#8b5cf6" // purple for leaning negative
-      : "#ef4444"; // red for highly negative
+      ? "#7c3aed" // purple for leaning negative
+      : "#dc2626"; // red for highly negative
 
   return (
     <div className="page-container" style={{ maxWidth: '1400px' }}>
@@ -113,7 +113,7 @@ export default function Dashboard({ session }) {
         <motion.button
           className="btn-primary"
           style={{ padding: "16px 32px" }}
-          whileHover={{ scale: 1.05, boxShadow: "0 8px 25px rgba(139, 92, 246, 0.4)" }}
+          whileHover={{ scale: 1.05, boxShadow: "0 8px 25px rgba(255, 107, 74, 0.4)" }}
           whileTap={{ scale: 0.97 }}
           onClick={() => navigate("/voice")}
         >
@@ -133,7 +133,7 @@ export default function Dashboard({ session }) {
         {/* SCORE CARD */}
         <motion.div className="glass-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '30px' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <div>
-                <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '10px' }}>Positivity Index</h3>
+                <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '10px', fontWeight: '700' }}>Positivity Index</h3>
                 <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', maxWidth: '150px' }}>Your ratio of positive emotional states.</p>
             </div>
             <div style={{ position: "relative" }}>
@@ -161,11 +161,11 @@ export default function Dashboard({ session }) {
 
         {/* TREND CARD */}
         <motion.div className="glass-card" style={{ padding: '30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-            <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px' }}>Current Trend</h3>
+            <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px', fontWeight: '700' }}>Current Trend</h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                 <div style={{ 
-                    background: analytics.trend === 'improving' ? 'rgba(16, 185, 129, 0.15)' : analytics.trend === 'declining' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(148, 163, 184, 0.15)',
-                    color: analytics.trend === 'improving' ? '#10b981' : analytics.trend === 'declining' ? '#ef4444' : '#94a3b8',
+                    background: analytics.trend === 'improving' ? 'rgba(5, 150, 105, 0.1)' : analytics.trend === 'declining' ? 'rgba(220, 38, 38, 0.1)' : 'rgba(71, 85, 105, 0.1)',
+                    color: analytics.trend === 'improving' ? '#059669' : analytics.trend === 'declining' ? '#dc2626' : '#475569',
                     padding: '12px', borderRadius: '12px'
                 }}>
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -186,9 +186,9 @@ export default function Dashboard({ session }) {
 
         {/* TOTAL CARD */}
          <motion.div className="glass-card" style={{ padding: '30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-            <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px' }}>Journey Milestones</h3>
+            <h3 style={{ color: 'var(--text-muted)', fontSize: '1.05rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '15px', fontWeight: '700' }}>Journey Milestones</h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                <div style={{ background: 'rgba(59, 130, 246, 0.15)', color: 'var(--secondary-start)', padding: '12px', borderRadius: '12px' }}>
+                <div style={{ background: 'rgba(255, 153, 102, 0.15)', color: 'var(--secondary-start)', padding: '12px', borderRadius: '12px' }}>
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
                         <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
@@ -207,18 +207,18 @@ export default function Dashboard({ session }) {
        {analytics.consecutive_negative >= 3 && (
         <motion.div 
             initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
-            style={{ background: "rgba(239, 68, 68, 0.15)", border: "1px solid rgba(239, 68, 68, 0.3)", padding: "24px 30px", borderRadius: "16px", marginBottom: "30px", color: "#fca5a5", display: 'flex', alignItems: 'center', gap: '16px' }}
+            style={{ background: "rgba(220, 38, 38, 0.05)", border: "1px solid rgba(220, 38, 38, 0.3)", padding: "24px 30px", borderRadius: "16px", marginBottom: "30px", color: "#b91c1c", display: 'flex', alignItems: 'center', gap: '16px' }}
         >
-          <div style={{ background: 'rgba(239,68,68,0.2)', padding: '10px', borderRadius: '50%' }}>
-            <svg style={{ width: '28px', height: '28px', color: '#ef4444' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div style={{ background: 'rgba(220,38,38,0.1)', padding: '10px', borderRadius: '50%' }}>
+            <svg style={{ width: '28px', height: '28px', color: '#dc2626' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="8" x2="12" y2="12"></line>
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
           </div>
           <div>
-              <h3 style={{ margin: '0 0 4px 0', color: '#f87171', fontSize: '1.2rem' }}>Noticeable Emotional Strain</h3>
-              <p style={{ margin: 0, color: '#fca5a5' }}>You’ve experienced {analytics.consecutive_negative} consecutive challenging reflections recently. Please remember to take care of yourself.</p>
+              <h3 style={{ margin: '0 0 4px 0', color: '#b91c1c', fontSize: '1.2rem', fontWeight: '700' }}>Noticeable Emotional Strain</h3>
+              <p style={{ margin: 0, color: '#991b1b', fontWeight: '500' }}>You’ve experienced {analytics.consecutive_negative} consecutive challenging reflections recently. Please remember to take care of yourself.</p>
           </div>
         </motion.div>
       )}
@@ -249,7 +249,7 @@ export default function Dashboard({ session }) {
                 />
                 <YAxis stroke="var(--text-muted)" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} domain={[0, 100]} />
                 <Tooltip 
-                    contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', borderColor: 'var(--surface-border)', borderRadius: '12px', color: 'var(--text-main)', backdropFilter: 'blur(8px)' }} 
+                    contentStyle={{ backgroundColor: 'rgba(255, 249, 240, 0.9)', borderColor: 'var(--surface-border)', borderRadius: '12px', color: 'var(--text-main)', backdropFilter: 'blur(8px)' }} 
                     itemStyle={{ color: 'var(--primary-start)', fontWeight: 'bold' }} 
                 />
                 <Area
@@ -284,8 +284,8 @@ export default function Dashboard({ session }) {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <strong style={{ color: "var(--text-muted)", fontSize: "0.85rem", letterSpacing: '0.5px' }}>{item.date}</strong>
                             <div style={{
-                                background: "rgba(139, 92, 246, 0.15)",
-                                border: "1px solid rgba(139, 92, 246, 0.3)",
+                                background: "rgba(255, 107, 74, 0.15)",
+                                border: "1px solid rgba(255, 107, 74, 0.3)",
                                 padding: "4px 10px",
                                 borderRadius: "8px",
                                 color: "var(--primary-mid)",
@@ -309,14 +309,14 @@ export default function Dashboard({ session }) {
       <style>{`
         .history-item:hover {
             transform: translateY(-2px);
-            background: rgba(255,255,255,0.04) !important;
-            border-color: rgba(139, 92, 246, 0.4) !important;
+            background: rgba(45, 24, 16, 0.04) !important;
+            border-color: rgba(255, 107, 74, 0.4) !important;
         }
         /* Custom scrollbar for history */
         ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.4); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.6); }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 107, 74, 0.4); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 107, 74, 0.6); }
       `}</style>
     </div>
   );

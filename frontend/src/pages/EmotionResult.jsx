@@ -103,19 +103,19 @@ function EmotionResult({ session }) {
         <h2 style={{ textAlign: "center", marginBottom: "40px" }}>Analysis Result</h2>
 
         <div style={{ display: "flex", gap: "20px", marginBottom: "20px", flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: "200px", background: "rgba(255,255,255,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid var(--surface-border)", textAlign: "center" }}>
-            <h3 style={{ fontSize: "1.05rem", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.5px" }}>Voice Tone</h3>
+          <div style={{ flex: 1, minWidth: "200px", background: "rgba(0,0,0,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid var(--surface-border)", textAlign: "center" }}>
+            <h3 style={{ fontSize: "1.05rem", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.5px", fontWeight: "700" }}>Voice Tone</h3>
             <p style={{ fontSize: "1.6rem", fontWeight: "600", color: "var(--text-main)", textTransform: "capitalize", margin: 0 }}>{voice.emotion}</p>
           </div>
 
-          <div style={{ flex: 1, minWidth: "200px", background: "rgba(255,255,255,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid var(--surface-border)", textAlign: "center" }}>
-            <h3 style={{ fontSize: "1.05rem", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.5px" }}>Text Meaning</h3>
+          <div style={{ flex: 1, minWidth: "200px", background: "rgba(0,0,0,0.03)", padding: "24px", borderRadius: "16px", border: "1px solid var(--surface-border)", textAlign: "center" }}>
+            <h3 style={{ fontSize: "1.05rem", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.5px", fontWeight: "700" }}>Text Meaning</h3>
             <p style={{ fontSize: "1.6rem", fontWeight: "600", color: "var(--text-main)", textTransform: "capitalize", margin: 0 }}>{text.emotion}</p>
           </div>
         </div>
 
-        <div style={{ background: "linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(13, 148, 136, 0.15))", padding: "30px", borderRadius: "16px", border: "1px solid rgba(245, 158, 11, 0.3)", textAlign: "center", margin: "30px 0 40px" }}>
-          <h3 style={{ fontSize: "1.1rem", color: "var(--text-muted)", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px", fontWeight: "600" }}>True Emotion Detected</h3>
+        <div style={{ background: "linear-gradient(135deg, rgba(217, 119, 6, 0.1), rgba(5, 150, 105, 0.1))", padding: "30px", borderRadius: "16px", border: "1px solid rgba(217, 119, 6, 0.2)", textAlign: "center", margin: "30px 0 40px" }}>
+          <h3 style={{ fontSize: "1.1rem", color: "var(--text-muted)", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px", fontWeight: "700" }}>True Emotion Detected</h3>
           <p className="font-serif text-gradient result-title">
             {finalResult.final_emotion}
           </p>

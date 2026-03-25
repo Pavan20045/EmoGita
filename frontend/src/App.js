@@ -1,6 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { supabase } from "./supabase";
 
 import Landing from "./pages/Landing";
 import VoiceInput from "./pages/VoiceInput";
@@ -23,26 +22,29 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let isMounted = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (isMounted) {
-        setSession(data.session ?? null);
-        setLoading(false);
+    const checkSession = () => {
+      const storedSession = localStorage.getItem("emogita_session");
+      if (storedSession) {
+        try {
+          setSession(JSON.parse(storedSession));
+        } catch (e) {
+          localStorage.removeItem("emogita_session");
+          setSession(null);
+        }
+      } else {
+        setSession(null);
       }
-    });
+      setLoading(false);
+    };
 
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (isMounted) {
-        setSession(session ?? null);
-      }
-    });
+    checkSession();
+    
+    window.addEventListener("storage", checkSession);
+    window.addEventListener("emogita_auth_change", checkSession);
 
     return () => {
-      isMounted = false;
-      subscription.unsubscribe();
+      window.removeEventListener("storage", checkSession);
+      window.removeEventListener("emogita_auth_change", checkSession);
     };
   }, []);
 

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { supabase } from "../supabase";
 
 function Register() {
   const [email, setEmail] = useState("");
@@ -17,40 +16,29 @@ function Register() {
     setError("");
     setSuccess("");
 
-    const { data, error: authError } = await supabase.auth.signUp({
-      email,
-      password
-    });
-
-    if (authError) {
-      setError(authError.message);
-      return;
-    }
-
-    if (!data?.user) {
-      setError("Registration failed. Please try again.");
-      return;
-    }
-
-    const { error: profileError } = await supabase
-      .from("user_profiles")
-      .insert({
-        user_id: data.user.id,
-        email,
-        profession_category: profession,
-        work_description: description
+    try {
+      const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
+      const response = await fetch(`${API_BASE}/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, profession, description })
       });
 
-    if (profileError) {
-      setError(profileError.message);
-      return;
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || "Registration failed");
+        return;
+      }
+
+      setSuccess("Account created successfully!");
+
+      setTimeout(() => {
+        navigate("/login");
+      }, 1200);
+    } catch (err) {
+      setError("Network error. Please try again.");
     }
-
-    setSuccess("Account created successfully!");
-
-    setTimeout(() => {
-      navigate("/");
-    }, 1200);
   };
 
   return (

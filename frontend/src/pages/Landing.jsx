@@ -1,8 +1,18 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 
 function Landing() {
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const images = ["/images/image1.jpg", "/images/image2.jpg"];
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentImageIndex((prev) => (prev + 1) % images.length);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [images.length]);
+
   return (
     <div className="page-container">
       {/* HERO SECTION */}
@@ -13,7 +23,7 @@ function Landing() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8 }}
       >
-        <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '20px', background: 'rgba(139, 92, 246, 0.15)', border: '1px solid rgba(139, 92, 246, 0.3)', color: 'var(--primary-mid)', fontWeight: '600', marginBottom: '24px' }}>
+        <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '20px', background: 'rgba(255, 107, 74, 0.15)', border: '1px solid rgba(255, 107, 74, 0.3)', color: 'var(--primary-mid)', fontWeight: '600', marginBottom: '24px' }}>
           Ancient Wisdom meets Modern AI
         </div>
         
@@ -120,7 +130,7 @@ function Landing() {
             }
           ].map((item, idx) => (
             <div key={idx} className="glass-card hoverable-card" style={{ padding: '40px 30px', textAlign: 'left', display: 'flex', gap: '20px' }}>
-                <div style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: 'var(--primary-start)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(255, 107, 74, 0.15)', color: 'var(--primary-end)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ width: '24px', height: '24px' }}>{item.icon}</div>
                 </div>
                 <div>
@@ -129,6 +139,53 @@ function Landing() {
                 </div>
             </div>
           ))}
+        </div>
+      </motion.section>
+
+      {/* TIMELESS WISDOM (PLACEHOLDER SECTION) */}
+      <motion.section 
+        style={{ marginTop: '160px', textAlign: 'center' }}
+        initial={{ opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-100px" }}
+      >
+        <h2 className="text-gradient section-title">Rooted in Eternal Truth</h2>
+        <p style={{ maxWidth: '600px', margin: '0 auto 60px', fontSize: '1.1rem' }}>
+          Discover the profound synergy between your emotional landscape and the verses of the Bhagavad Gita.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '40px', alignItems: 'center', maxWidth: '1000px', margin: '0 auto' }}>
+          {/* Image Carousel */}
+          <div className="glass-card" style={{ padding: '0', overflow: 'hidden', height: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255, 107, 74, 0.05)', position: 'relative' }}>
+             {images.map((src, idx) => (
+               <img
+                 key={src}
+                 src={src}
+                 alt="Bhagavad Gita"
+                 style={{
+                   position: 'absolute',
+                   maxWidth: '100%',
+                   maxHeight: '100%',
+                   objectFit: 'contain',
+                   opacity: idx === currentImageIndex ? 1 : 0,
+                   transition: 'opacity 1s ease-in-out'
+                 }}
+               />
+             ))}
+          </div>
+          
+          {/* Sloka Placeholder */}
+          <div className="glass-card" style={{ padding: '40px', textAlign: 'left' }}>
+            <div style={{ fontSize: '3rem', color: 'rgba(255, 107, 74, 0.2)', marginBottom: '20px', lineHeight: '1' }}>"</div>
+            <p className="font-serif" style={{ fontSize: '1.4rem', color: 'var(--text-main)', fontStyle: 'italic', marginBottom: '24px', lineHeight: '1.6' }}>
+              karmany-evadhikaras te ma phaleshu kadachana<br/>
+              ma karma-phala-hetur bhur ma te sango ’stvakarmani
+            </p>
+            <p style={{ color: 'var(--text-muted)', fontSize: '1rem', marginBottom: '16px' }}>
+              "You have a right to perform your prescribed duty, but you are not entitled to the fruits of action. Never consider yourself the cause of the results of your activities, and never be attached to not doing your duty."
+            </p>
+            <p style={{ fontWeight: '700', color: 'var(--primary-mid)' }}>— Bhagavad Gita 2.47</p>
+          </div>
         </div>
       </motion.section>
 
@@ -144,8 +201,8 @@ function Landing() {
           maxWidth: '1000px', 
           margin: '0 auto',
           padding: '80px 40px', 
-          background: 'radial-gradient(circle at center, rgba(139, 92, 246, 0.15) 0%, rgba(15, 23, 42, 0) 70%)',
-          border: '1px solid rgba(139, 92, 246, 0.2)'
+          background: 'radial-gradient(circle at center, rgba(255, 107, 74, 0.1) 0%, rgba(250, 248, 245, 0) 70%)',
+          border: '1px solid rgba(255, 107, 74, 0.2)'
         }}>
           <h2 className="font-serif text-gradient cta-title">Embark on the Path to Clarity</h2>
           <p style={{ maxWidth: '650px', margin: '0 auto 40px', fontSize: '1.2rem', color: 'var(--text-muted)' }}>
