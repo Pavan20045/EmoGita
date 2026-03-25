@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -19,6 +19,7 @@ export default function Dashboard({ session }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedReflection, setSelectedReflection] = useState(null);
 
   const navigate = useNavigate();
   const token = session?.access_token;
@@ -289,10 +290,10 @@ export default function Dashboard({ session }) {
             ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px", overflowY: "auto", paddingRight: '10px', maxHeight: '380px' }}>
                 {history.map((item, index) => (
-                    <div key={index} style={{ 
+                    <div key={index} onClick={() => setSelectedReflection(item)} style={{ 
                         padding: "20px", background: "rgba(255,255,255,0.02)", 
                         borderRadius: "16px", border: "1px solid var(--surface-border)", 
-                        transition: 'transform 0.2s', cursor: 'default' 
+                        transition: 'transform 0.2s', cursor: 'pointer' 
                     }} className="history-item">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <strong style={{ color: "var(--text-muted)", fontSize: "0.85rem", letterSpacing: '0.5px' }}>{item.date}</strong>
@@ -318,6 +319,78 @@ export default function Dashboard({ session }) {
             )}
           </motion.div>
       </div>
+
+      <AnimatePresence>
+        {selectedReflection && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            style={{
+              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+              background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+              padding: '20px'
+            }}
+            onClick={() => setSelectedReflection(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              style={{
+                background: 'var(--surface-color)', padding: '40px',
+                borderRadius: '24px', maxWidth: '600px', width: '100%',
+                maxHeight: '85vh', overflowY: 'auto', position: 'relative',
+                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                border: '1px solid var(--surface-border)'
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setSelectedReflection(null)}
+                style={{
+                  position: 'absolute', top: '24px', right: '24px',
+                  background: 'transparent', border: 'none', color: 'var(--text-muted)',
+                  cursor: 'pointer', padding: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  borderRadius: '50%', transition: 'background 0.2s'
+                }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
+              >
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+
+              <div style={{ marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', letterSpacing: '1px' }}>{selectedReflection.date}</span>
+              </div>
+              
+              <h2 style={{ margin: '0 0 24px 0', fontSize: '1.8rem', color: 'var(--primary-start)', textTransform: 'capitalize' }}>
+                {selectedReflection.emotion}
+              </h2>
+
+              <div style={{ marginBottom: '24px', background: 'rgba(255,255,255,0.03)', padding: '20px', borderRadius: '16px', border: '1px solid var(--surface-border)' }}>
+                <h4 style={{ margin: '0 0 12px 0', color: 'var(--text-muted)', fontSize: '0.95rem', textTransform: 'uppercase', letterSpacing: '1px' }}>What You Shared</h4>
+                <p style={{ margin: 0, fontSize: '1.05rem', lineHeight: '1.6', color: 'var(--text-main)', fontStyle: 'italic' }}>
+                  "{selectedReflection.transcribed_text || "Topic details not available for this session."}"
+                </p>
+              </div>
+
+              <div style={{ background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.05), rgba(5, 150, 105, 0.05))', padding: '24px', borderRadius: '16px', border: '1px solid rgba(217, 119, 6, 0.15)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary-mid)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                  <h4 style={{ margin: 0, color: 'var(--primary-mid)', fontSize: '0.95rem', textTransform: 'uppercase', letterSpacing: '1px' }}>Guidance Received</h4>
+                </div>
+                <p style={{ margin: 0, fontSize: '1.05rem', lineHeight: '1.6', color: 'var(--text-main)', whiteSpace: 'pre-wrap' }}>
+                  {selectedReflection.advice_summary || selectedReflection.summary}
+                </p>
+              </div>
+
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      
       
       <style>{`
         .history-item:hover {

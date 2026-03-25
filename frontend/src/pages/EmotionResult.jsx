@@ -22,7 +22,7 @@ function EmotionResult({ session }) {
     );
   }
 
-  async function storeEmotion() {
+  async function storeEmotion(adviceSummary) {
     if (!session) return;
     const transcribedText = localStorage.getItem("transcribedText");
     try {
@@ -34,6 +34,7 @@ function EmotionResult({ session }) {
         },
         body: JSON.stringify({
           transcribedText: transcribedText,
+          advice_summary: adviceSummary,
           final_emotion: finalResult.final_emotion,
           emotion_probabilities: finalResult.fused_probabilities
         })
@@ -51,8 +52,6 @@ function EmotionResult({ session }) {
 
     try {
       setIsLoading(true);
-
-      await storeEmotion();
 
       const ragResponse = await fetch(`${API_BASE}/rag-gita`, {
         method: "POST",
@@ -88,6 +87,8 @@ function EmotionResult({ session }) {
 
       const explainData = await explainResponse.json();
       localStorage.setItem("gitaExplanation", explainData.explanation);
+
+      await storeEmotion(explainData.explanation);
 
       navigate("/guidance");
     } catch (err) {
