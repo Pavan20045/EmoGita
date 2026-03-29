@@ -1,6 +1,9 @@
 import os
 import uuid
 import warnings
+import asyncio
+import base64
+import edge_tts
 import torch
 import numpy as np
 import torch.nn as nn
@@ -46,6 +49,23 @@ load_dotenv()
 NEGATIVE_EMOTIONS = ["sad", "angry", "fear", "disgust"]
 POSITIVE_EMOTIONS = ["happy", "calm"]
 NEUTRAL_EMOTIONS = ["neutral"]
+
+# --------------------------------------------------
+# TTS VOICE CONFIG (edge-tts emotion mapping)
+# --------------------------------------------------
+TTS_VOICE_MAP = {
+    "sadness":    {"voice": "en-US-AriaNeural",  "rate": "+5%",  "pitch": "-10Hz"},
+    "angry":      {"voice": "en-US-GuyNeural",   "rate": "+25%", "pitch": "-10Hz"},
+    "fear":       {"voice": "en-US-JennyNeural", "rate": "+25%", "pitch": "+15Hz"},
+    "happiness":  {"voice": "en-US-AriaNeural",  "rate": "+30%", "pitch": "+15Hz"},
+    "neutral":    {"voice": "en-US-GuyNeural",   "rate": "+20%", "pitch": "+0Hz"},
+    "confidence": {"voice": "en-US-AriaNeural",  "rate": "+20%", "pitch": "-5Hz"},
+    "disgust":    {"voice": "en-US-JennyNeural", "rate": "+10%", "pitch": "-5Hz"},
+    "happy":      {"voice": "en-US-AriaNeural",  "rate": "+30%", "pitch": "+15Hz"},
+    "sad":        {"voice": "en-US-AriaNeural",  "rate": "+5%",  "pitch": "-10Hz"},
+    "calm":       {"voice": "en-US-JennyNeural", "rate": "+15%", "pitch": "-5Hz"},
+}
+TTS_DEFAULT_VOICE = {"voice": "en-US-GuyNeural", "rate": "+15%", "pitch": "+0Hz"}
 
 genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
 
@@ -162,7 +182,11 @@ whisper_model = whisper.load_model(
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+# Two separate clients to prevent auth state contamination:
+# - supabase_auth: used ONLY for token validation (get_user)
+# - supabase_admin: used for ALL database operations (always uses service role, bypasses RLS)
+supabase_auth = create_client(SUPABASE_URL, SUPABASE_KEY)
+supabase_admin = create_client(SUPABASE_URL, SUPABASE_KEY)
 # --------------------------------------------------
 # FLASK APP
 # --------------------------------------------------
@@ -187,7 +211,7 @@ def require_auth(f):
         token = auth_header.replace("Bearer ", "")
 
         try:
-            user = supabase.auth.get_user(token).user
+            user = supabase_auth.auth.get_user(token).user
             request.user = user
         except Exception:
             return jsonify({"error": "Invalid or expired token"}), 401
@@ -226,6 +250,20 @@ except Exception:
             raise e
 
 # --------------------------------------------------
+# SUPABASE STORAGE BUCKET SETUP
+# --------------------------------------------------
+TTS_BUCKET = "tts-audio"
+try:
+    supabase_admin.storage.get_bucket(TTS_BUCKET)
+    print(f"Storage bucket '{TTS_BUCKET}' already exists.")
+except Exception:
+    try:
+        supabase_admin.storage.create_bucket(TTS_BUCKET, options={"public": True})
+        print(f"Created storage bucket '{TTS_BUCKET}'.")
+    except Exception as e:
+        print(f"Warning: Could not create storage bucket '{TTS_BUCKET}': {e}")
+
+# --------------------------------------------------
 # ROUTES
 # --------------------------------------------------
 
@@ -233,6 +271,76 @@ except Exception:
 @app.route("/", methods=["GET"])
 def health_check():
     return jsonify({"status": "ok", "message": "EmoGita API is running on Hugging Face Spaces!"})
+
+# --------------------------------------------------
+# AUTH ROUTES
+# --------------------------------------------------
+@app.route("/register", methods=["POST"])
+def register():
+    data = request.get_json()
+    if not data or "email" not in data or "password" not in data:
+        return jsonify({"error": "Email and password are required"}), 400
+
+    email = data["email"]
+    password = data["password"]
+    profession = data.get("profession", "Other")
+    description = data.get("description", "")
+
+    try:
+        res = supabase_auth.auth.sign_up({
+            "email": email,
+            "password": password
+        })
+        
+        if not res.user:
+            return jsonify({"error": "Registration failed"}), 400
+
+        # Insert user profile
+        supabase_admin.table("user_profiles").insert({
+            "user_id": res.user.id,
+            "email": email,
+            "profession_category": profession,
+            "work_description": description
+        }).execute()
+
+        user_data = {"id": res.user.id, "email": res.user.email}
+        return jsonify({
+            "message": "User registered successfully",
+            "user": user_data
+        }), 201
+
+    except Exception as e:
+        print("Registration error:", e)
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/login", methods=["POST"])
+def login():
+    data = request.get_json()
+    if not data or "email" not in data or "password" not in data:
+        return jsonify({"error": "Email and password are required"}), 400
+
+    email = data["email"]
+    password = data["password"]
+
+    try:
+        res = supabase_auth.auth.sign_in_with_password({
+            "email": email,
+            "password": password
+        })
+        
+        if not res.session:
+            return jsonify({"error": "Login failed, no session returned"}), 401
+
+        user_data = {"id": res.user.id, "email": res.user.email}
+        return jsonify({
+            "access_token": res.session.access_token,
+            "refresh_token": res.session.refresh_token,
+            "user": user_data
+        }), 200
+
+    except Exception as e:
+        print("Login error:", e)
+        return jsonify({"error": str(e)}), 401
 
 @app.route("/predict", methods=["POST"])
 def predict_voice_emotion():
@@ -352,14 +460,19 @@ def store_emotion():
         return jsonify({"error": "Invalid payload"}), 400
 
     transcribed_text = data.get("transcribedText")
+    advice_summary = data.get("advice_summary")
 
-    supabase.table("emotion_history").insert(
+    result = supabase_admin.table("emotion_history").insert(
         {
             "user_id": request.user.id,
             "final_emotion": data["final_emotion"],
             "emotion_probabilities": data["emotion_probabilities"],
+            "transcribed_text": transcribed_text,
+            "advice_summary": advice_summary
         }
     ).execute()
+
+    record_id = result.data[0]["id"] if result.data else None
 
     if transcribed_text:
         vector = rag_embedder.encode(transcribed_text).tolist()
@@ -381,7 +494,7 @@ def store_emotion():
             ]
         )
 
-    return jsonify({"status": "stored"}), 201
+    return jsonify({"status": "stored", "id": record_id}), 201
 
 
 @app.route("/emotion-analytics")
@@ -391,7 +504,7 @@ def emotion_analytics():
         user_id = request.user.id
 
         response = (
-            supabase.table("emotion_history")
+            supabase_admin.table("emotion_history")
             .select("final_emotion, created_at")
             .eq("user_id", user_id)
             .order("created_at", desc=False)
@@ -467,7 +580,7 @@ def emotion_trend():
         user_id = request.user.id
 
         response = (
-            supabase.table("emotion_history")
+            supabase_admin.table("emotion_history")
             .select("final_emotion, created_at")
             .eq("user_id", user_id)
             .order("created_at", desc=False)
@@ -511,8 +624,8 @@ def emotion_history_summary():
         user_id = request.user.id
 
         response = (
-            supabase.table("emotion_history")
-            .select("final_emotion, created_at")
+            supabase_admin.table("emotion_history")
+            .select("id, final_emotion, created_at, transcribed_text, advice_summary")
             .eq("user_id", user_id)
             .order("created_at", desc=True)
             .limit(10)
@@ -521,19 +634,36 @@ def emotion_history_summary():
 
         data = response.data
 
+        # Check which records have stored TTS audio
+        audio_ids = set()
+        try:
+            files = supabase_admin.storage.from_(TTS_BUCKET).list(str(user_id))
+            audio_ids = {f["name"].replace(".mp3", "") for f in files} if files else set()
+        except Exception as e:
+            print(f"Warning: Could not list TTS audio files: {e}")
+
         summaries = []
 
         for entry in data:
             emotion = entry.get("final_emotion", "Unknown")
+            record_id = str(entry.get("id", ""))
+            has_audio = record_id in audio_ids
+            
+            summary_item = {
+                "id": record_id,
+                "date": entry["created_at"][:10] if "created_at" in entry else "Unknown",
+                "emotion": emotion,
+                "summary": f"You were feeling {emotion} during this reflection.",
+                "verse_reference": "Bhagavad Gita",
+                "transcribed_text": entry.get("transcribed_text"),
+                "advice_summary": entry.get("advice_summary"),
+                "has_audio": has_audio,
+            }
 
-            summaries.append(
-                {
-                    "date": entry["created_at"][:10] if "created_at" in entry else "Unknown",
-                    "emotion": emotion,
-                    "summary": f"You were feeling {emotion} during this reflection.",
-                    "verse_reference": "Bhagavad Gita",
-                }
-            )
+            if has_audio:
+                summary_item["audio_url"] = f"{SUPABASE_URL}/storage/v1/object/public/{TTS_BUCKET}/{user_id}/{record_id}.mp3"
+
+            summaries.append(summary_item)
 
         return jsonify(summaries)
     except Exception as e:
@@ -552,7 +682,7 @@ def get_emotion_history():
     limit = int(request.args.get("limit", 30))
 
     response = (
-        supabase.table("emotion_history")
+        supabase_admin.table("emotion_history")
         .select("final_emotion, emotion_probabilities, created_at")
         .eq("user_id", request.user.id)
         .order("created_at", desc=True)
@@ -724,6 +854,96 @@ and emotional state. Be clear, supportive, and practical.
 
     except Exception as e:
         print("Verse Explain Error:", e)
+        return jsonify({"error": str(e)}), 500
+
+
+# --------------------------------------------------
+# TTS GENERATION
+# --------------------------------------------------
+
+async def _generate_tts_audio(text, voice, rate, pitch):
+    """Generate MP3 audio from text using edge-tts."""
+    communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
+    audio_bytes = b""
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            audio_bytes += chunk["data"]
+    return audio_bytes
+
+
+def generate_tts(text, voice, rate, pitch):
+    """Synchronous wrapper for edge-tts generation."""
+    try:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        result = loop.run_until_complete(_generate_tts_audio(text, voice, rate, pitch))
+        loop.close()
+        return result
+    except Exception as e:
+        print(f"TTS Generation Error: {e}")
+        raise
+
+
+@app.route("/tts-generate", methods=["POST"])
+@require_auth
+def tts_generate():
+    try:
+        data = request.get_json()
+
+        text = data.get("text", "").strip()
+        emotion = data.get("emotion", "neutral").lower()
+        record_id = data.get("record_id")  # If provided, audio will be stored
+
+        if not text:
+            return jsonify({"error": "Text is required"}), 400
+
+        # Get voice configuration for the detected emotion
+        voice_config = TTS_VOICE_MAP.get(emotion, TTS_DEFAULT_VOICE)
+        voice = voice_config["voice"]
+        rate = voice_config["rate"]
+        pitch = voice_config["pitch"]
+
+        print(f"TTS: Generating audio for emotion='{emotion}', voice='{voice}', text_len={len(text)}")
+
+        # Generate audio
+        audio_bytes = generate_tts(text, voice, rate, pitch)
+
+        if not audio_bytes:
+            return jsonify({"error": "TTS generation produced no audio"}), 500
+
+        # Encode as base64 for immediate frontend playback
+        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+
+        response_data = {
+            "audio_b64": audio_b64,
+            "content_type": "audio/mpeg",
+        }
+
+        # If record_id is provided, persist audio to Supabase Storage
+        if record_id:
+            try:
+                user_id = request.user.id
+                file_path = f"{user_id}/{record_id}.mp3"
+
+                # Upload to Supabase Storage
+                supabase_admin.storage.from_(TTS_BUCKET).upload(
+                    file_path,
+                    audio_bytes,
+                    {"content-type": "audio/mpeg"}
+                )
+
+                audio_url = f"{SUPABASE_URL}/storage/v1/object/public/{TTS_BUCKET}/{file_path}"
+                response_data["audio_url"] = audio_url
+                print(f"TTS: Audio stored at {audio_url}")
+            except Exception as upload_err:
+                print(f"TTS: Storage upload failed (audio still playable): {upload_err}")
+
+        return jsonify(response_data)
+
+    except Exception as e:
+        import traceback
+        print("TTS Generate Error:", e)
+        traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
 
