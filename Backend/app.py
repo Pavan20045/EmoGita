@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import warnings
 import asyncio
@@ -10,6 +11,9 @@ import torch.nn as nn
 import whisper
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from flask_talisman import Talisman
 from pydub import AudioSegment
 from pydub.utils import which
 import librosa
@@ -23,7 +27,6 @@ import google.generativeai as genai
 from supabase import create_client, Client
 from functools import wraps
 from dotenv import load_dotenv
-from flask import jsonify
 from datetime import datetime
 from collections import Counter
 import nltk
@@ -192,9 +195,54 @@ supabase_admin = create_client(SUPABASE_URL, SUPABASE_KEY)
 # --------------------------------------------------
 
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB max upload size
+
 # Allow CORS for all domains, or restrict using FRONTEND_URL env var if provided
 frontend_url = os.environ.get("FRONTEND_URL", "*")
 CORS(app, resources={r"/*": {"origins": frontend_url}})
+
+# --------------------------------------------------
+# SECURITY: Rate Limiting (Redis-backed)
+# --------------------------------------------------
+REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    storage_uri=REDIS_URL,
+    default_limits=["200 per day", "50 per hour"],
+    strategy="fixed-window",
+)
+
+# --------------------------------------------------
+# SECURITY: HTTP Security Headers (Flask-Talisman)
+# --------------------------------------------------
+# CSP allows necessary CDN resources; adjust as your frontend evolves.
+csp = {
+    'default-src': "'self'",
+    'script-src': "'self'",
+    'style-src': "'self' 'unsafe-inline' https://fonts.googleapis.com",
+    'font-src': "'self' https://fonts.gstatic.com",
+    'img-src': "'self' data: blob:",
+    'media-src': "'self' blob: data:",
+    'connect-src': "'self' *",  # Allow API calls from any origin (handled by CORS)
+}
+Talisman(
+    app,
+    force_https=False,  # HF Spaces manages TLS termination externally
+    content_security_policy=csp,
+    content_security_policy_nonce_in=['script-src'],
+    session_cookie_secure=True,
+    session_cookie_http_only=True,
+)
+
+# --------------------------------------------------
+# SECURITY: Input validation constants
+# --------------------------------------------------
+MAX_TEXT_INPUT_LENGTH = 2000     # Max chars for text sent to AI models
+MAX_EMAIL_LENGTH = 254           # RFC 5321
+MAX_PASSWORD_LENGTH = 128
+MAX_DESCRIPTION_LENGTH = 500
+EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
 # --------------------------------------------------
 # AUTH DECORATOR
 # --------------------------------------------------
@@ -276,15 +324,24 @@ def health_check():
 # AUTH ROUTES
 # --------------------------------------------------
 @app.route("/register", methods=["POST"])
+@limiter.limit("5 per minute")
 def register():
     data = request.get_json()
     if not data or "email" not in data or "password" not in data:
         return jsonify({"error": "Email and password are required"}), 400
 
-    email = data["email"]
-    password = data["password"]
-    profession = data.get("profession", "Other")
-    description = data.get("description", "")
+    email = str(data["email"]).strip()[:MAX_EMAIL_LENGTH]
+    password = str(data["password"])[:MAX_PASSWORD_LENGTH]
+    profession = str(data.get("profession", "Other")).strip()[:100]
+    description = str(data.get("description", "")).strip()[:MAX_DESCRIPTION_LENGTH]
+
+    # Validate email format
+    if not EMAIL_REGEX.match(email):
+        return jsonify({"error": "Invalid email format"}), 400
+
+    # Validate password strength
+    if len(password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
 
     try:
         res = supabase_auth.auth.sign_up({
@@ -311,16 +368,17 @@ def register():
 
     except Exception as e:
         print("Registration error:", e)
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": "Registration failed. Please try again."}), 400
 
 @app.route("/login", methods=["POST"])
+@limiter.limit("5 per minute")
 def login():
     data = request.get_json()
     if not data or "email" not in data or "password" not in data:
         return jsonify({"error": "Email and password are required"}), 400
 
-    email = data["email"]
-    password = data["password"]
+    email = str(data["email"]).strip()[:MAX_EMAIL_LENGTH]
+    password = str(data["password"])[:MAX_PASSWORD_LENGTH]
 
     try:
         res = supabase_auth.auth.sign_in_with_password({
@@ -329,7 +387,7 @@ def login():
         })
         
         if not res.session:
-            return jsonify({"error": "Login failed, no session returned"}), 401
+            return jsonify({"error": "Invalid email or password"}), 401
 
         user_data = {"id": res.user.id, "email": res.user.email}
         return jsonify({
@@ -340,9 +398,10 @@ def login():
 
     except Exception as e:
         print("Login error:", e)
-        return jsonify({"error": str(e)}), 401
+        return jsonify({"error": "Invalid email or password"}), 401
 
 @app.route("/predict", methods=["POST"])
+@limiter.limit("20 per minute")
 def predict_voice_emotion():
     if "audio_data" not in request.files:
         return jsonify({"error": "No audio file provided"}), 400
@@ -373,6 +432,7 @@ def predict_voice_emotion():
 # SPEECH TO TEXT ROUTE
 # --------------------------------------------------
 @app.route("/speech-to-text", methods=["POST"])
+@limiter.limit("20 per minute")
 def speech_to_text():
     if "audio_data" not in request.files:
         return jsonify({"error": "No audio file provided"}), 400
@@ -396,13 +456,16 @@ def speech_to_text():
 # TEXT EMOTION ROUTE
 # --------------------------------------------------
 @app.route("/text-emotion", methods=["POST"])
+@limiter.limit("30 per minute")
 def text_emotion():
     data = request.get_json()
     if not data or "text" not in data:
         return jsonify({"error": "Text not provided"}), 400
 
+    text_input = str(data["text"]).strip()[:MAX_TEXT_INPUT_LENGTH]
+
     with torch.no_grad():
-        input_tensor = encode_text(data["text"])
+        input_tensor = encode_text(text_input)
         logits = text_model(input_tensor)
         probs = torch.softmax(logits, dim=1).cpu().numpy()[0]
 
@@ -453,19 +516,22 @@ def fuse_emotion():
 # --------------------------------------------------
 @app.route("/store-emotion", methods=["POST"])
 @require_auth
+@limiter.limit("20 per minute")
 def store_emotion():
     data = request.get_json()
 
     if not data or "final_emotion" not in data or "emotion_probabilities" not in data:
         return jsonify({"error": "Invalid payload"}), 400
 
-    transcribed_text = data.get("transcribedText")
-    advice_summary = data.get("advice_summary")
+    # Sanitize inputs
+    final_emotion = str(data["final_emotion"]).strip()[:50]
+    transcribed_text = str(data.get("transcribedText", "")).strip()[:MAX_TEXT_INPUT_LENGTH] if data.get("transcribedText") else None
+    advice_summary = str(data.get("advice_summary", "")).strip()[:5000] if data.get("advice_summary") else None
 
     result = supabase_admin.table("emotion_history").insert(
         {
             "user_id": request.user.id,
-            "final_emotion": data["final_emotion"],
+            "final_emotion": final_emotion,
             "emotion_probabilities": data["emotion_probabilities"],
             "transcribed_text": transcribed_text,
             "advice_summary": advice_summary
@@ -487,7 +553,7 @@ def store_emotion():
                     payload={
                         "user_id": request.user.id,
                         "text": transcribed_text,
-                        "emotion": data["final_emotion"],
+                        "emotion": final_emotion,
                         "created_at": datetime.now().isoformat()
                     }
                 )
@@ -570,7 +636,7 @@ def emotion_analytics():
         import traceback
         print("ERROR IN emotion_analytics:", e)
         traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 @app.route("/emotion-trend")
@@ -614,7 +680,7 @@ def emotion_trend():
         import traceback
         print("ERROR IN emotion_trend:", e)
         traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 @app.route("/emotion-history-summary")
@@ -670,7 +736,7 @@ def emotion_history_summary():
         import traceback
         print("ERROR IN emotion_history_summary:", e)
         traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 # --------------------------------------------------
@@ -679,7 +745,11 @@ def emotion_history_summary():
 @app.route("/emotion-history", methods=["GET"])
 @require_auth
 def get_emotion_history():
-    limit = int(request.args.get("limit", 30))
+    try:
+        limit = int(request.args.get("limit", 30))
+    except (ValueError, TypeError):
+        limit = 30
+    limit = max(1, min(limit, 100))  # Clamp to 1-100 to prevent abuse
 
     response = (
         supabase_admin.table("emotion_history")
@@ -698,6 +768,7 @@ def get_emotion_history():
 # --------------------------------------------------
 @app.route("/rag-gita", methods=["POST"])
 @require_auth
+@limiter.limit("20 per minute")
 def search_gita():
     try:
         data = request.get_json()
@@ -705,8 +776,11 @@ def search_gita():
         if not data or "text" not in data:
             return jsonify({"error": "text is required"}), 400
 
-        query_text = data["text"].strip()
-        emotion = data.get("emotion", "Neutral")
+        query_text = str(data["text"]).strip()[:MAX_TEXT_INPUT_LENGTH]
+        emotion = str(data.get("emotion", "Neutral")).strip()[:50]
+
+        if not query_text:
+            return jsonify({"error": "text cannot be empty"}), 400
 
         # 🔹 Emotion-augmented query
         augmented_query = (
@@ -756,17 +830,18 @@ def search_gita():
 
     except Exception as e:
         print("RAG Error:", e)
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 @app.route("/rag-gita-explain", methods=["POST"])
 @require_auth
+@limiter.limit("10 per minute")
 def rag_gita_explain():
     try:
         data = request.get_json()
 
-        user_text = data.get("text")
-        emotion = data.get("emotion")
+        user_text = str(data.get("text", "")).strip()[:MAX_TEXT_INPUT_LENGTH]
+        emotion = str(data.get("emotion", "")).strip()[:50]
         verses = data.get("verses")
         past_context = data.get("past_context", [])
 
@@ -814,17 +889,18 @@ Structure the response as:
 
     except Exception as e:
         print("Gemini RAG Explain Error:", e)
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 @app.route("/rag-gita-verse-explain", methods=["POST"])
 @require_auth
+@limiter.limit("20 per minute")
 def rag_gita_verse_explain():
     try:
         data = request.get_json()
 
-        user_text = data.get("text")
-        emotion = data.get("emotion")
+        user_text = str(data.get("text", "")).strip()[:MAX_TEXT_INPUT_LENGTH]
+        emotion = str(data.get("emotion", "")).strip()[:50]
         verse = data.get("verse")
 
         if not user_text or not emotion or not verse:
@@ -854,7 +930,7 @@ and emotional state. Be clear, supportive, and practical.
 
     except Exception as e:
         print("Verse Explain Error:", e)
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 # --------------------------------------------------
@@ -886,12 +962,13 @@ def generate_tts(text, voice, rate, pitch):
 
 @app.route("/tts-generate", methods=["POST"])
 @require_auth
+@limiter.limit("10 per minute")
 def tts_generate():
     try:
         data = request.get_json()
 
-        text = data.get("text", "").strip()
-        emotion = data.get("emotion", "neutral").lower()
+        text = str(data.get("text", "")).strip()[:MAX_TEXT_INPUT_LENGTH]
+        emotion = str(data.get("emotion", "neutral")).lower().strip()[:50]
         record_id = data.get("record_id")  # If provided, audio will be stored
 
         if not text:
@@ -944,7 +1021,7 @@ def tts_generate():
         import traceback
         print("TTS Generate Error:", e)
         traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "An internal server error occurred"}), 500
 
 
 # --------------------------------------------------

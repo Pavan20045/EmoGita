@@ -1,8 +1,8 @@
 flask
 flask-cors
-torch
-torchvision
-torchaudio
+flask-limiter
+flask-talisman
+redis
 transformers
 sentence-transformers
 qdrant-client==1.7.3
@@ -11,8 +11,9 @@ pydub
 librosa
 nltk
 python-dotenv
-google.generativeai
+google-generativeai
 numpy
 supabase
 scikit-learn
 gunicorn
+edge-tts

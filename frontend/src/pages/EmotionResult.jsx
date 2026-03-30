@@ -26,7 +26,7 @@ function EmotionResult({ session }) {
     if (!session) return;
     const transcribedText = localStorage.getItem("transcribedText");
     try {
-      await fetch(`${API_BASE}/store-emotion`, {
+      const res = await fetch(`${API_BASE}/store-emotion`, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${session.access_token}`,
@@ -39,6 +39,10 @@ function EmotionResult({ session }) {
           emotion_probabilities: finalResult.fused_probabilities
         })
       });
+      const data = await res.json();
+      if (data.id) {
+        localStorage.setItem("emotionRecordId", String(data.id));
+      }
     } catch (err) {
       console.error("Emotion store error:", err);
     }
