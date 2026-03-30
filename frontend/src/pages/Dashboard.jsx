@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -20,6 +21,8 @@ export default function Dashboard({ session }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedReflection, setSelectedReflection] = useState(null);
+  const [dashAudioStatus, setDashAudioStatus] = useState("idle"); // idle | loading | playing
+  const dashAudioRef = useRef(null);
 
   const navigate = useNavigate();
   const token = session?.access_token;
@@ -332,7 +335,15 @@ export default function Dashboard({ session }) {
               display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
               padding: '20px'
             }}
-            onClick={() => setSelectedReflection(null)}
+            onClick={() => {
+              setSelectedReflection(null);
+              // Stop any playing audio when closing modal
+              if (dashAudioRef.current) {
+                dashAudioRef.current.pause();
+                dashAudioRef.current = null;
+                setDashAudioStatus("idle");
+              }
+            }}
           >
             <motion.div
               initial={{ scale: 0.95, y: 20 }}
@@ -348,7 +359,14 @@ export default function Dashboard({ session }) {
               onClick={(e) => e.stopPropagation()}
             >
               <button
-                onClick={() => setSelectedReflection(null)}
+                onClick={() => {
+                  setSelectedReflection(null);
+                  if (dashAudioRef.current) {
+                    dashAudioRef.current.pause();
+                    dashAudioRef.current = null;
+                    setDashAudioStatus("idle");
+                  }
+                }}
                 style={{
                   position: 'absolute', top: '24px', right: '24px',
                   background: 'transparent', border: 'none', color: 'var(--text-muted)',
@@ -381,10 +399,73 @@ export default function Dashboard({ session }) {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary-mid)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                   <h4 style={{ margin: 0, color: 'var(--primary-mid)', fontSize: '0.95rem', textTransform: 'uppercase', letterSpacing: '1px' }}>Guidance Received</h4>
                 </div>
-                <p style={{ margin: 0, fontSize: '1.05rem', lineHeight: '1.6', color: 'var(--text-main)', whiteSpace: 'pre-wrap' }}>
-                  {selectedReflection.advice_summary || selectedReflection.summary}
-                </p>
+                <div className="markdown-content" style={{ margin: 0, fontSize: '1.05rem', lineHeight: '1.6', color: 'var(--text-main)' }}>
+                  <ReactMarkdown>{selectedReflection.advice_summary || selectedReflection.summary}</ReactMarkdown>
+                </div>
               </div>
+
+              {/* ---------- TTS AUDIO PLAYBACK ---------- */}
+              {selectedReflection.has_audio && selectedReflection.audio_url && (
+                <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', gap: '14px', background: 'rgba(255, 107, 74, 0.06)', padding: '16px 20px', borderRadius: '14px', border: '1px solid rgba(255, 107, 74, 0.15)' }}>
+                  <button
+                    onClick={() => {
+                      if (dashAudioStatus === "playing") {
+                        // Stop
+                        if (dashAudioRef.current) {
+                          dashAudioRef.current.pause();
+                          dashAudioRef.current.currentTime = 0;
+                          dashAudioRef.current = null;
+                        }
+                        setDashAudioStatus("idle");
+                      } else {
+                        // Play
+                        setDashAudioStatus("loading");
+                        const audio = new Audio(selectedReflection.audio_url);
+                        dashAudioRef.current = audio;
+                        audio.onplay = () => setDashAudioStatus("playing");
+                        audio.onended = () => {
+                          setDashAudioStatus("idle");
+                          dashAudioRef.current = null;
+                        };
+                        audio.onerror = () => {
+                          setDashAudioStatus("idle");
+                          dashAudioRef.current = null;
+                        };
+                        audio.play().catch(() => setDashAudioStatus("idle"));
+                      }
+                    }}
+                    className={`tts-play-btn ${dashAudioStatus}`}
+                    style={{ position: 'relative', top: 'auto', right: 'auto', flexShrink: 0 }}
+                    title={dashAudioStatus === "playing" ? "Stop playback" : "Listen to guidance"}
+                    type="button"
+                  >
+                    {dashAudioStatus === "idle" && (
+                      <svg viewBox="0 0 24 24">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="currentColor" />
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                      </svg>
+                    )}
+                    {dashAudioStatus === "loading" && <div className="tts-spinner" />}
+                    {dashAudioStatus === "playing" && (
+                      <div className="tts-wave-bars">
+                        <div className="bar" />
+                        <div className="bar" />
+                        <div className="bar" />
+                        <div className="bar" />
+                      </div>
+                    )}
+                  </button>
+                  <div>
+                    <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: '600', color: 'var(--primary-mid)' }}>
+                      {dashAudioStatus === "playing" ? "Playing guidance audio..." : "Listen to this guidance"}
+                    </p>
+                    <p style={{ margin: '2px 0 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                      Emotional voice narration of your guidance
+                    </p>
+                  </div>
+                </div>
+              )}
 
             </motion.div>
           </motion.div>
