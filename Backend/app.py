@@ -205,6 +205,11 @@ CORS(app, resources={r"/*": {"origins": frontend_url}})
 # SECURITY: Rate Limiting (Redis-backed)
 # --------------------------------------------------
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+if REDIS_URL.startswith("redis-cli -u "):
+    REDIS_URL = REDIS_URL.replace("redis-cli -u ", "").replace('"', '').replace("'", "").strip()
+if REDIS_URL.startswith("redis-cli -u"):
+    REDIS_URL = REDIS_URL.replace("redis-cli -u", "").replace('"', '').replace("'", "").strip()
+
 limiter = Limiter(
     key_func=get_remote_address,
     app=app,
