@@ -4,7 +4,8 @@ import uuid
 import warnings
 import asyncio
 import base64
-import edge_tts
+from mistralai import Mistral
+import requests as _http
 import torch
 import numpy as np
 import torch.nn as nn
@@ -23,7 +24,7 @@ from qdrant_client.models import Filter, FieldCondition, MatchValue, VectorParam
 from transformers import Wav2Vec2Processor, Wav2Vec2ForSequenceClassification
 from transformers.utils import logging as hf_logging
 from nltk.tokenize import word_tokenize
-import google.generativeai as genai
+from google import genai
 from supabase import create_client, Client
 from functools import wraps
 from dotenv import load_dotenv
@@ -54,25 +55,31 @@ POSITIVE_EMOTIONS = ["happy", "calm"]
 NEUTRAL_EMOTIONS = ["neutral"]
 
 # --------------------------------------------------
-# TTS VOICE CONFIG (edge-tts emotion mapping)
+# TTS VOICE CONFIG (Mistral Voxtral voice mapping)
 # --------------------------------------------------
+# Maps detected emotion to a Mistral voice_id.
+# Supported voice IDs: https://docs.mistral.ai/capabilities/audio/
 TTS_VOICE_MAP = {
-    "sadness":    {"voice": "en-US-AriaNeural",  "rate": "+5%",  "pitch": "-10Hz"},
-    "angry":      {"voice": "en-US-GuyNeural",   "rate": "+25%", "pitch": "-10Hz"},
-    "fear":       {"voice": "en-US-JennyNeural", "rate": "+25%", "pitch": "+15Hz"},
-    "happiness":  {"voice": "en-US-AriaNeural",  "rate": "+30%", "pitch": "+15Hz"},
-    "neutral":    {"voice": "en-US-GuyNeural",   "rate": "+20%", "pitch": "+0Hz"},
-    "confidence": {"voice": "en-US-AriaNeural",  "rate": "+20%", "pitch": "-5Hz"},
-    "disgust":    {"voice": "en-US-JennyNeural", "rate": "+10%", "pitch": "-5Hz"},
-    "happy":      {"voice": "en-US-AriaNeural",  "rate": "+30%", "pitch": "+15Hz"},
-    "sad":        {"voice": "en-US-AriaNeural",  "rate": "+5%",  "pitch": "-10Hz"},
-    "calm":       {"voice": "en-US-JennyNeural", "rate": "+15%", "pitch": "-5Hz"},
+    "sadness":    "calm_female",
+    "angry":      "calm_male",
+    "fear":       "calm_female",
+    "happiness":  "energetic_female",
+    "neutral":    "neutral_male",
+    "confidence": "confident_female",
+    "disgust":    "calm_male",
+    "happy":      "energetic_female",
+    "sad":        "calm_female",
+    "calm":       "calm_female",
 }
-TTS_DEFAULT_VOICE = {"voice": "en-US-GuyNeural", "rate": "+15%", "pitch": "+0Hz"}
+TTS_DEFAULT_VOICE = "neutral_male"
 
-genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
+gemini_client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+GEMINI_MODEL = "gemini-2.5-flash"
 
-gemini_model = genai.GenerativeModel("gemini-2.5-flash")
+# --------------------------------------------------
+# MISTRAL CLIENT (for Voxtral TTS)
+# --------------------------------------------------
+mistral_client = Mistral(api_key=os.environ.get("MISTRAL_API_KEY"))
 
 # --------------------------------------------------
 # ENV SETUP
@@ -202,18 +209,31 @@ frontend_url = os.environ.get("FRONTEND_URL", "*")
 CORS(app, resources={r"/*": {"origins": frontend_url}})
 
 # --------------------------------------------------
-# SECURITY: Rate Limiting (Redis-backed)
+# SECURITY: Rate Limiting (memory-backed; Redis optional)
 # --------------------------------------------------
-REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
-if REDIS_URL.startswith("redis-cli -u "):
-    REDIS_URL = REDIS_URL.replace("redis-cli -u ", "").replace('"', '').replace("'", "").strip()
-if REDIS_URL.startswith("redis-cli -u"):
-    REDIS_URL = REDIS_URL.replace("redis-cli -u", "").replace('"', '').replace("'", "").strip()
+REDIS_URL = os.environ.get("REDIS_URL", "")
+LIMITER_STORAGE_URI = "memory://"
+
+if REDIS_URL:
+    # Sanitize redis-cli prefix if copied from provider dashboard
+    for prefix in ("redis-cli -u ", "redis-cli -u"):
+        if REDIS_URL.startswith(prefix):
+            REDIS_URL = REDIS_URL.replace(prefix, "").replace('"', '').replace("'", "").strip()
+    try:
+        import redis as _redis
+        _r = _redis.from_url(REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+        _r.ping()
+        LIMITER_STORAGE_URI = REDIS_URL
+        print("Rate limiter: using Redis backend")
+    except Exception as _redis_err:
+        print(f"Rate limiter: Redis unavailable ({_redis_err}), falling back to in-memory storage")
+else:
+    print("Rate limiter: No REDIS_URL configured, using in-memory storage")
 
 limiter = Limiter(
     key_func=get_remote_address,
     app=app,
-    storage_uri=REDIS_URL,
+    storage_uri=LIMITER_STORAGE_URI,
     default_limits=["200 per day", "50 per hour"],
     strategy="fixed-window",
 )
@@ -888,7 +908,7 @@ Structure the response as:
 - Do not give excessive philosophical discourse; focus on actionable insights and keep the explanation concise.
 """
 
-        response = gemini_model.generate_content(prompt)
+        response = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
 
         return jsonify({"status": "success", "explanation": response.text})
 
@@ -929,7 +949,7 @@ Explain in 1–2 sentences why this verse is relevant to the user's situation
 and emotional state. Be clear, supportive, and practical.
 """
 
-        response = gemini_model.generate_content(prompt)
+        response = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
 
         return jsonify({"reason": response.text.strip()})
 
@@ -942,26 +962,36 @@ and emotional state. Be clear, supportive, and practical.
 # TTS GENERATION
 # --------------------------------------------------
 
-async def _generate_tts_audio(text, voice, rate, pitch):
-    """Generate MP3 audio from text using edge-tts."""
-    communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
-    audio_bytes = b""
-    async for chunk in communicate.stream():
-        if chunk["type"] == "audio":
-            audio_bytes += chunk["data"]
-    return audio_bytes
-
-
-def generate_tts(text, voice, rate, pitch):
-    """Synchronous wrapper for edge-tts generation."""
+def generate_tts(text, voice_id):
+    """Generate MP3 audio from text using Mistral Voxtral TTS REST API."""
+    api_key = os.environ.get("MISTRAL_API_KEY", "")
+    if not api_key:
+        raise ValueError("MISTRAL_API_KEY is not set in environment")
+    payload = {
+        "model": "voxtral-4b-tts-2603",
+        "input": text,
+        "voice_id": voice_id,
+        "response_format": "mp3",
+    }
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        result = loop.run_until_complete(_generate_tts_audio(text, voice, rate, pitch))
-        loop.close()
-        return result
+        resp = _http.post(
+            "https://api.mistral.ai/v1/audio/speech",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=60,
+        )
+        resp.raise_for_status()
+        return resp.content
     except Exception as e:
-        print(f"TTS Generation Error: {e}")
+        # Log full response for debugging
+        try:
+            err_body = resp.text if 'resp' in locals() else ''
+        except Exception:
+            err_body = ''
+        print(f"Mistral TTS Generation Error: {e}. Response body: {err_body}")
         raise
 
 
@@ -979,16 +1009,13 @@ def tts_generate():
         if not text:
             return jsonify({"error": "Text is required"}), 400
 
-        # Get voice configuration for the detected emotion
-        voice_config = TTS_VOICE_MAP.get(emotion, TTS_DEFAULT_VOICE)
-        voice = voice_config["voice"]
-        rate = voice_config["rate"]
-        pitch = voice_config["pitch"]
+        # Get voice_id for the detected emotion
+        voice_id = TTS_VOICE_MAP.get(emotion, TTS_DEFAULT_VOICE)
 
-        print(f"TTS: Generating audio for emotion='{emotion}', voice='{voice}', text_len={len(text)}")
+        print(f"TTS: Generating audio for emotion='{emotion}', voice_id='{voice_id}', text_len={len(text)}")
 
-        # Generate audio
-        audio_bytes = generate_tts(text, voice, rate, pitch)
+        # Generate audio via Mistral Voxtral
+        audio_bytes = generate_tts(text, voice_id)
 
         if not audio_bytes:
             return jsonify({"error": "TTS generation produced no audio"}), 500

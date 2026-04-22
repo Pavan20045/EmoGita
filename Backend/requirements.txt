@@ -11,9 +11,10 @@ pydub
 librosa
 nltk
 python-dotenv
-google-generativeai
+google-genai
 numpy
 supabase
 scikit-learn
 gunicorn
 edge-tts
+mistralai

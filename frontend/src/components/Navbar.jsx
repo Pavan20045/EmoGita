@@ -17,7 +17,7 @@ function Navbar({ session }) {
   };
 
   return (
-    <motion.nav 
+    <motion.nav
       className="navbar"
       initial={{ y: -80 }}
       animate={{ y: 0 }}
@@ -38,7 +38,7 @@ function Navbar({ session }) {
             {location.pathname !== "/dashboard" && (
               <Link to="/dashboard" className="nav-link">Dashboard</Link>
             )}
-            
+
             <div className="nav-user-badge">
               <span className="user-email">{session.user.email.split('@')[0]}</span>
             </div>
