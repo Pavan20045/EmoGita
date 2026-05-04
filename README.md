@@ -692,7 +692,3 @@ All endpoints are served from the Flask backend. Authentication is handled via J
 This project is developed as a **Major Project** for academic purposes.
 
 ---
-
-<p align="center">
-  <em>Built with ❤️ using React, Flask, PyTorch, and the wisdom of the Bhagavad Gita</em>
-</p>
