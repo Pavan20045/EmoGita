@@ -19,7 +19,7 @@ function Register() {
     setIsLoading(true);
 
     try {
-      const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
+      const API_BASE = process.env.REACT_APP_API_BASE || "https://pavanrocks2045-emogita-backend.hf.space";
       const response = await fetch(`${API_BASE}/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

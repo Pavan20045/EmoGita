@@ -12,7 +12,7 @@ import {
   AreaChart,
 } from "recharts";
 
-const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5000";
+const API_BASE = process.env.REACT_APP_API_BASE || "https://pavanrocks2045-emogita-backend.hf.space";
 
 export default function Dashboard({ session }) {
   const [analytics, setAnalytics] = useState(null);
